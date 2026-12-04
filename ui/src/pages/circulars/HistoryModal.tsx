@@ -25,6 +25,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnsType } from 'antd/es/table';
 import { campaignsApi } from '../../api/campaigns';
+import { useCampaignStatus } from '../../api/hooks';
 import { circulationsApi, circulationListsApi } from '../../api/circulations';
 import { useCurrentList, listKeys } from '../../circulations/store';
 import { reportAdd } from '../../circulations/addResult';
@@ -116,7 +117,7 @@ export default function HistoryModal({
 
   // Whether anything is in flight right now — the API runs one campaign at a time, so
   // offering Resume while another send is going would only produce a 409.
-  const statusQ = useQuery({ queryKey: ['campaign', 'status'], queryFn: campaignsApi.status });
+  const statusQ = useCampaignStatus();
   const busy = statusQ.data?.running ?? false;
 
   const afterLaunch = (note: string) => {

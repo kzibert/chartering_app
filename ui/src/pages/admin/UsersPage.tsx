@@ -21,7 +21,7 @@ import { usersApi, type UserPasswordResponse, type UserResponse } from '../../ap
 import { ROLE_LABELS, type UserRole } from '../../api/auth';
 import { useSession } from '../../auth/session';
 import { MIN_PASSWORD_LENGTH } from '../../auth/ChangePasswordForm';
-import { tenantsApi } from '../../api/tenants';
+import { useTenants } from '../../api/hooks';
 
 const roleColor: Record<UserRole, string> = {
   USER: 'default',
@@ -184,11 +184,7 @@ function CreateUserModal({
   const session = useSession();
   const create = useMutation({ mutationFn: usersApi.create, onSuccess: onCreated });
   // Only a platform administrator chooses the desk; everybody else creates on their own.
-  const desks = useQuery({
-    queryKey: ['admin', 'tenants'],
-    queryFn: tenantsApi.list,
-    enabled: isPlatform && open,
-  });
+  const desks = useTenants(isPlatform && open);
 
   useEffect(() => {
     if (open) form.resetFields();

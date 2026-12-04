@@ -14,8 +14,9 @@ import {
 } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { emailFootersApi } from '../../api/emailLibrary';
+import { useEmailFooters } from '../../api/hooks';
 import RichTextEditor from '../../components/RichTextEditor';
 import type { EmailFooterResponse } from '../../api/types';
 
@@ -47,11 +48,7 @@ export default function FooterManagerModal({ open, onClose }: Props) {
   const [draft, setDraft] = useState<typeof BLANK>(BLANK);
   const [editing, setEditing] = useState(false);
 
-  const footersQ = useQuery({
-    queryKey: ['email-footers'],
-    queryFn: emailFootersApi.list,
-    enabled: open,
-  });
+  const footersQ = useEmailFooters(open);
 
   const done = () => {
     qc.invalidateQueries({ queryKey: ['email-footers'] });
