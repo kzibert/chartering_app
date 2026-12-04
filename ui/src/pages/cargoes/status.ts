@@ -23,7 +23,7 @@ export const CARGO_STATUS_META: Record<CargoStatus, { label: string; color: stri
   },
 };
 
-export const CARGO_STATUSES = Object.keys(CARGO_STATUS_META) as CargoStatus[];
+const CARGO_STATUSES = Object.keys(CARGO_STATUS_META) as CargoStatus[];
 
 export const CARGO_STATUS_OPTIONS = CARGO_STATUSES.map((value) => ({
   value,

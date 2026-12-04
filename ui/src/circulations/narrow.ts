@@ -57,7 +57,7 @@ export interface NarrowResult {
 }
 
 /** Split the field on commas, trim, drop blanks, lowercase, and keep the typed order. */
-export function parseKeywords(raw: string): string[] {
+function parseKeywords(raw: string): string[] {
   return raw
     .split(',')
     .map((k) => k.trim().toLowerCase())

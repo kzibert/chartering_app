@@ -11,8 +11,6 @@ public interface VesselLookupRepository extends JpaRepository<VesselLookup, Long
 
     Optional<VesselLookup> findByIntakeItemId(Long intakeItemId);
 
-    boolean existsByIntakeItemId(Long intakeItemId);
-
     /**
      * The latest search asked about a hull from her own record rather than from a review item.
      *

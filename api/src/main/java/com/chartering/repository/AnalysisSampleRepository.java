@@ -62,15 +62,6 @@ public interface AnalysisSampleRepository
     List<Object[]> countByStatus();
 
     /**
-     * The export, in one stream and in a stable order.
-     *
-     * <p>Ordered by id, not by date: a training file that is regenerated with the rows in a
-     * different order is a different file for no reason, and diffing two exports is how you
-     * see what a labelling session actually added.
-     */
-    List<AnalysisSample> findByStatusOrderByIdAsc(AnalysisStatus status);
-
-    /**
      * One page of the export: the next rows after {@code afterId}, in the same id order, so the
      * pages concatenate into exactly the file the unpaged read produced. Keyset rather than
      * offset, because an offset page re-reads every row before it.

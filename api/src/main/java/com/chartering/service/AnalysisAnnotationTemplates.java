@@ -402,10 +402,6 @@ public final class AnalysisAnnotationTemplates {
         return TEMPLATES;
     }
 
-    public static String forLabel(AnalysisLabel label) {
-        return TEMPLATES.get(label.name());
-    }
-
     private static Map<String, String> buildTemplates() {
         Map<String, String> m = new LinkedHashMap<>();
         m.put(AnalysisLabel.CARGO_OFFER.name(), CARGO_OFFER);

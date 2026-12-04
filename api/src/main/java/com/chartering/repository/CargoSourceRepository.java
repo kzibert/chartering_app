@@ -33,8 +33,6 @@ public interface CargoSourceRepository extends JpaRepository<CargoSource, Long> 
     /** The same guard for an arrival that came off a board rather than out of the mailbox. */
     boolean existsByCargoIdAndFeedItemId(Long cargoId, Long feedItemId);
 
-    long countByCargoId(Long cargoId);
-
     /**
      * The cargoes one mailed email is a source of, whatever their status now.
      *

@@ -63,11 +63,6 @@ public interface IntakeItemRepository
             """)
     List<Long> companiesWithPendingDetails(Collection<Long> companyIds);
 
-    @Query("select i.kind, count(i) from IntakeItem i where i.status = ?1 group by i.kind")
-    List<Object[]> countByKind(IntakeItemStatus status);
-
-    List<IntakeItem> findByParsedEmailIdOrderByIdAsc(Long parsedEmailId);
-
     /**
      * A pending item already asking this question about this vessel.
      *

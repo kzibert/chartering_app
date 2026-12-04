@@ -13,7 +13,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -143,8 +142,6 @@ public interface ParsedEmailRepository extends JpaRepository<ParsedEmail, Long> 
 
     Optional<ParsedEmail> findByFeedItemId(Long feedItemId);
 
-    boolean existsByMailMessageId(Long mailMessageId);
-
     /**
      * The Log's unfiltered list: every parse outcome, newest first, except the requests still
      * waiting for the sweep. A queued row is not a result yet and has no answer to show; it stays
@@ -174,7 +171,4 @@ public interface ParsedEmailRepository extends JpaRepository<ParsedEmail, Long> 
                               and q.status = com.chartering.model.ParseStatus.QUEUED))
             """)
     long countUnparsed(@Param("since") LocalDateTime since, @Param("floor") LocalDateTime floor);
-
-    @Query("select max(p.parsedAt) from ParsedEmail p")
-    OffsetDateTime lastParsedAt();
 }

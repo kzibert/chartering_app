@@ -62,12 +62,4 @@ public class ParserAvailability {
         return props.isEnabled();
     }
 
-    /** Whether this deployment offers a local model and a cloud one: what the UI offers to pick. */
-    public boolean localOffered() {
-        return props.isEnabled();
-    }
-
-    public boolean cloudOffered() {
-        return props.isCloudEnabled();
-    }
 }
