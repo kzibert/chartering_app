@@ -87,17 +87,20 @@ class IntakeServiceTest {
         settingsService = mock(com.chartering.service.SettingsService.class);
         directory = mock(CompanyDirectoryVersion.class);
         when(directory.current()).thenReturn(new CompanyDirectoryVersion.Version(0, 0, 0, 0, 0));
-        service = new IntakeService(items, cargoSources, cargoes, vessels, exNames, itemSources,
-                parsedEmails, decisions, aliases, fieldReports, positions, resolver,
-                styles,
-                new com.chartering.config.ParserProperties(),
-                mock(com.chartering.repository.CompanyRepository.class),
-                mock(IntakePasteService.class),
-                mock(com.chartering.repository.PersonRepository.class),
-                settingsService,
-                lookupService,
+        com.chartering.repository.CompanyRepository companyRepository =
+                mock(com.chartering.repository.CompanyRepository.class);
+        IntakePasteService pasteService = mock(IntakePasteService.class);
+        com.chartering.repository.PersonRepository personRepository =
+                mock(com.chartering.repository.PersonRepository.class);
+        IntakeArrivals arrivals = new IntakeArrivals(itemSources, parsedEmails, styles,
+                new com.chartering.config.ParserProperties(), companyRepository, personRepository);
+        IntakeRecords records = new IntakeRecords(cargoSources, cargoes, vessels, exNames,
+                positions, resolver);
+        service = new IntakeService(items, cargoSources, cargoes, vessels, itemSources,
+                decisions, aliases, fieldReports, positions, resolver,
+                styles, pasteService, settingsService, lookupService,
                 mock(com.chartering.service.VesselService.class), new ObjectMapper(),
-                directory);
+                directory, arrivals, records);
         // The item is saved and then a source row is attached to it, so the mock has to hand
         // the entity back rather than null.
         when(items.save(any(IntakeItem.class))).thenAnswer(i -> i.getArgument(0));

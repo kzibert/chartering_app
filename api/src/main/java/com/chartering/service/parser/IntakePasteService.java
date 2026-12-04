@@ -144,7 +144,7 @@ public class IntakePasteService {
                 style.isEmpty() ? null : companyDraft(style, matches));
     }
 
-    /** The mapping {@code IntakeService#createCargo} makes, into the form's body instead of a row. */
+    /** The mapping {@code IntakeRecords#createCargo} makes, into the form's body instead of a row. */
     private CargoDraft cargoDraft(Extraction.ExtractedCargo p, List<Cargo> live, Long sender) {
         Port loadPort = resolver.resolvePort(p.loadPort());
         TradeArea loadArea = resolver.resolveArea(p.loadArea(), p.loadPort(), loadPort);

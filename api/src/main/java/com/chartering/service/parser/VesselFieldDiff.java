@@ -112,7 +112,7 @@ public final class VesselFieldDiff {
      * the hull in its own words ("GENERAL-DRY CARGO VESSEL / DOUBLE SKIN/BOX"), so comparing the
      * two raised a question on every list and gap-filling wrote a new one-off type into the
      * dropdown. A new hull gets a category mapped from the wording instead — see
-     * {@code IntakeService#createVessel} — and a hull on file keeps the one somebody chose.
+     * {@code IntakeRecords#createVessel} — and a hull on file keeps the one somebody chose.
      *
      * <p>{@code name} is in the list, and it can only ever appear when the hull was matched
      * by IMO — a name match cannot disagree about the name. That case is a rename, which is
