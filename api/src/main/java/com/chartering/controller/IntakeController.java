@@ -34,7 +34,8 @@ import com.chartering.service.parser.EmailParserClient;
 import com.chartering.service.parser.IntakePasteService;
 import com.chartering.service.parser.ParserAvailability;
 import com.chartering.service.parser.IntakeQueryService;
-import com.chartering.service.parser.IntakeService;
+import com.chartering.service.parser.IntakeHousekeeping;
+import com.chartering.service.parser.IntakeReview;
 import com.chartering.service.parser.ParserSweepService;
 import com.chartering.service.lookup.VesselLookupService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -78,7 +79,8 @@ import java.util.Map;
 public class IntakeController {
 
     private final IntakeQueryService queries;
-    private final IntakeService intake;
+    private final IntakeReview review;
+    private final IntakeHousekeeping housekeeping;
     private final ParserSweepService sweeps;
     private final EmailParseRunner runner;
     private final ParserAvailability availability;
@@ -313,7 +315,7 @@ public class IntakeController {
         // Before the write: the read that ends this method is gated too, but by then the
         // write had committed and the caller was told 404 for something that happened.
         availability.require();
-        intake.resolve(id, req.getAction(), req.getFields(), req.getCorrections(),
+        review.resolve(id, req.getAction(), req.getFields(), req.getCorrections(),
                 req.getVesselId(), req.getNote(), currentUser());
         // Re-read rather than mapping what the write returned: accepting can change the row
         // it is about, and the screen should show what is now on file rather than what the
@@ -339,11 +341,11 @@ public class IntakeController {
         // Before the write: the read that ends this method is gated too, but by then the
         // write had committed and the caller was told 404 for something that happened.
         availability.require();
-        var applied = intake.acceptCompanyDetails(id, req, currentUser());
+        var applied = review.acceptCompanyDetails(id, req, currentUser());
         // Its own transaction, after the firm and its addresses are committed: what this
         // signature already put on Open Fleet and Cargoes gains its reporter now rather than
-        // at the next timed pass. See IntakeService.attributeUnreported.
-        intake.attributeUnreported();
+        // at the next timed pass. See IntakeHousekeeping.attributeUnreported.
+        housekeeping.attributeUnreported();
         return ResponseEntity.ok(applied);
     }
 
@@ -391,8 +393,8 @@ public class IntakeController {
         // If the number that came back is already on a hull here, this item was never a
         // question about creating a ship — it is a question about her particulars, and the
         // reader should get that answer with the search rather than on the next pass. An IMO
-        // is identity; see IntakeService#reconcileIdentifiedHulls.
-        intake.reconcileIdentifiedHulls();
+        // is identity; see IntakeHousekeeping#reconcileIdentifiedHulls.
+        housekeeping.reconcileIdentifiedHulls();
         return ResponseEntity.ok(queries.get(id));
     }
 
@@ -410,7 +412,7 @@ public class IntakeController {
         // Before the write: the read that ends this method is gated too, but by then the
         // write had committed and the caller was told 404 for something that happened.
         availability.require();
-        intake.applyLookup(id, req.getFields(), req.getVesselId());
+        review.applyLookup(id, req.getFields(), req.getVesselId());
         return ResponseEntity.ok(queries.get(id));
     }
 
@@ -433,7 +435,7 @@ public class IntakeController {
         // Before the write: the read that ends this method is gated too, but by then the
         // write had committed and the caller was told 404 for something that happened.
         availability.require();
-        intake.linkSenderCompany(id, req.getRole(), req.getCompanyId(), req.getNotes());
+        review.linkSenderCompany(id, req.getRole(), req.getCompanyId(), req.getNotes());
         return ResponseEntity.ok(queries.get(id));
     }
 

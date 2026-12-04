@@ -84,7 +84,7 @@ public record Arrival(MailMessage message,
      * {@code COMPANY_DETAILS} question raised beside it is for. The position is still filed —
      * where a ship is open is worth having from a firm we cannot name yet — and it gains its
      * reporter once somebody answers that question, including the rows already filed from
-     * this post ({@code IntakeService.attributeUnreported}).
+     * this post ({@code IntakeHousekeeping.attributeUnreported}).
      */
     public static Arrival of(FeedItem post, CompanyStyleIntake.Reading signature,
                              Company company, Person person) {

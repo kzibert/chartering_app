@@ -51,7 +51,7 @@ public class IntakeReconcileRunner {
      */
     private static final Duration REWEIGH_EVERY = Duration.ofMinutes(30);
 
-    private final IntakeService intake;
+    private final IntakeHousekeeping housekeeping;
     private final ParserAvailability availability;
     private final VesselLookupProperties lookups;
     private final TenantDirectory tenants;
@@ -74,7 +74,7 @@ public class IntakeReconcileRunner {
         // record, and the record moves whether or not anything is being looked up.
         if (reweigh) {
             try {
-                int moved = intake.reweighPending();
+                int moved = housekeeping.reweighPending();
                 if (moved > 0) log.info("Intake: {} waiting item(s) moved between the queue and Minor updates", moved);
             } catch (Exception e) {
                 log.error("Intake re-weighing pass failed", e);
@@ -84,9 +84,9 @@ public class IntakeReconcileRunner {
         // by hand, a message re-linked in the Mailbox - so the rows filed without one are asked
         // again on every tick. Mail is one indexed lookup per row whose message is now placed;
         // a board post is read again only when the desk's companies, people or addresses have
-        // changed since it was last read (IntakeService.attributeUnreported).
+        // changed since it was last read (IntakeHousekeeping.attributeUnreported).
         try {
-            int named = intake.attributeUnreported();
+            int named = housekeeping.attributeUnreported();
             if (named > 0) log.info("Intake: {} position(s), cargo(es) or cargo source(s) gained their sender", named);
         } catch (Exception e) {
             log.error("Intake late-attribution pass failed", e);
@@ -96,7 +96,7 @@ public class IntakeReconcileRunner {
         // there is nothing here that could have changed since the last tick.
         if (!lookups.isEnabled()) return;
         try {
-            int converted = intake.reconcileIdentifiedHulls();
+            int converted = housekeeping.reconcileIdentifiedHulls();
             if (converted > 0) {
                 log.info("Intake: {} new-vessel item(s) were hulls already on file, and are now "
                         + "particulars reviews", converted);

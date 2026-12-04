@@ -54,6 +54,8 @@ class IntakeServiceTest {
     private com.chartering.service.SettingsService settingsService;
     private com.chartering.service.lookup.VesselLookupService lookupService;
     private IntakeService service;
+    private IntakeReview review;
+    private IntakeHousekeeping housekeeping;
 
     private Vessel pacificDawn;
     private Company interscan;
@@ -98,11 +100,13 @@ class IntakeServiceTest {
                 positions, resolver);
         IntakeItems itemStore = new IntakeItems(items, itemSources, decisions, fieldReports,
                 new ObjectMapper(), arrivals);
-        service = new IntakeService(items, cargoSources, cargoes, vessels, itemSources,
-                decisions, aliases, fieldReports, positions, resolver,
-                styles, pasteService, settingsService, lookupService,
-                mock(com.chartering.service.VesselService.class),
-                directory, arrivals, records, itemStore);
+        com.chartering.service.VesselService vesselService = mock(com.chartering.service.VesselService.class);
+        service = new IntakeService(items, cargoSources, cargoes, fieldReports, resolver,
+                styles, settingsService, arrivals, records, itemStore);
+        review = new IntakeReview(items, cargoes, vessels, itemSources, decisions, aliases, positions,
+                pasteService, lookupService, vesselService, arrivals, records, itemStore);
+        housekeeping = new IntakeHousekeeping(items, cargoSources, cargoes, vessels, positions,
+                pasteService, lookupService, directory, arrivals, records, itemStore);
         // The item is saved and then a source row is attached to it, so the mock has to hand
         // the entity back rather than null.
         when(items.save(any(IntakeItem.class))).thenAnswer(i -> i.getArgument(0));
@@ -164,7 +168,7 @@ class IntakeServiceTest {
         when(items.pendingOfKind(IntakeItemKind.VESSEL_FIELDS)).thenReturn(List.of(waiting));
         when(parsedEmails.senderOf(9L)).thenReturn(java.util.Optional.of(interscan));
 
-        service.reweighPending();
+        housekeeping.reweighPending();
 
         verify(parsedEmails).senderOf(9L);
         verify(lean, never()).getMailMessage();
@@ -296,7 +300,7 @@ class IntakeServiceTest {
         IntakeItem otherFirm = waitingMerge(22L, 8L);
         when(items.pendingOfKind(IntakeItemKind.CARGO_MERGE)).thenReturn(List.of(sameBroker, otherFirm));
 
-        service.reweighPending();
+        housekeeping.reweighPending();
 
         assertThat(sameBroker.getStatus()).isEqualTo(IntakeItemStatus.ACCEPTED);
         assertThat(sameBroker.getResolutionNote()).startsWith("Merged automatically: ");
@@ -811,7 +815,7 @@ class IntakeServiceTest {
         when(lookupService.forItem(6L)).thenReturn(java.util.Optional.of(row));
         when(lookupService.alreadyOnFile(row)).thenReturn(java.util.Optional.of(celia));
 
-        assertThat(service.reconcileIdentifiedHulls()).isEqualTo(1);
+        assertThat(housekeeping.reconcileIdentifiedHulls()).isEqualTo(1);
 
         assertThat(newVessel.getKind()).isEqualTo(IntakeItemKind.VESSEL_FIELDS);
         assertThat(newVessel.getVesselId()).isEqualTo(2776L);
@@ -843,7 +847,7 @@ class IntakeServiceTest {
         when(lookupService.forItem(7L)).thenReturn(java.util.Optional.of(row));
         when(lookupService.alreadyOnFile(row)).thenReturn(java.util.Optional.empty());
 
-        assertThat(service.reconcileIdentifiedHulls()).isZero();
+        assertThat(housekeeping.reconcileIdentifiedHulls()).isZero();
         assertThat(newVessel.getKind()).isEqualTo(IntakeItemKind.NEW_VESSEL);
         verify(positions, never()).save(any());
     }
@@ -860,7 +864,7 @@ class IntakeServiceTest {
         when(items.pendingOfKind(IntakeItemKind.NEW_VESSEL)).thenReturn(List.of(newVessel));
         when(lookupService.forItem(8L)).thenReturn(java.util.Optional.empty());
 
-        assertThat(service.reconcileIdentifiedHulls()).isZero();
+        assertThat(housekeeping.reconcileIdentifiedHulls()).isZero();
         assertThat(newVessel.getKind()).isEqualTo(IntakeItemKind.NEW_VESSEL);
     }
 
@@ -890,7 +894,7 @@ class IntakeServiceTest {
                  "filled":[]}""");
         when(items.findWithEmailById(165L)).thenReturn(java.util.Optional.of(item));
 
-        service.resolve(165L, IntakeService.Action.ACCEPT, List.of("name"), null, null, null, "me");
+        review.resolve(165L, IntakeReview.Action.ACCEPT, List.of("name"), null, null, null, "me");
 
         ArgumentCaptor<VesselExName> filed = ArgumentCaptor.forClass(VesselExName.class);
         verify(exNames).save(filed.capture());
@@ -919,7 +923,7 @@ class IntakeServiceTest {
                  "filled":[]}""");
         when(items.findWithEmailById(165L)).thenReturn(java.util.Optional.of(item));
 
-        service.resolve(165L, IntakeService.Action.ACCEPT, List.of(), null, null, null, "me");
+        review.resolve(165L, IntakeReview.Action.ACCEPT, List.of(), null, null, null, "me");
 
         verify(exNames).save(any());
     }
@@ -948,7 +952,7 @@ class IntakeServiceTest {
                  "filled":[]}""");
         when(items.findWithEmailById(96L)).thenReturn(java.util.Optional.of(item));
 
-        service.resolve(96L, IntakeService.Action.ACCEPT, List.of("name"), null, null, null, "me");
+        review.resolve(96L, IntakeReview.Action.ACCEPT, List.of("name"), null, null, null, "me");
 
         verify(exNames, never()).save(any());
     }
@@ -979,7 +983,7 @@ class IntakeServiceTest {
         arrival.setReportedByCompany(interscan);
         when(itemSources.forItem(600L)).thenReturn(List.of(arrival));
 
-        service.resolve(600L, IntakeService.Action.ALTERNATIVE, null, null, 42L, null, "me");
+        review.resolve(600L, IntakeReview.Action.ALTERNATIVE, null, null, 42L, null, "me");
 
         ArgumentCaptor<com.chartering.model.IntakeVesselAlias> saved =
                 ArgumentCaptor.forClass(com.chartering.model.IntakeVesselAlias.class);
@@ -1018,7 +1022,7 @@ class IntakeServiceTest {
         arrival.setReportedByCompany(interscan);
         when(itemSources.forItem(601L)).thenReturn(List.of(arrival));
 
-        service.resolve(601L, IntakeService.Action.ALTERNATIVE, null, null, 42L, null, "me");
+        review.resolve(601L, IntakeReview.Action.ALTERNATIVE, null, null, 42L, null, "me");
 
         verify(aliases).save(argThat(a -> a.getId() != null && a.getId().equals(31L)
                 && a.getVesselId().equals(42L)));
@@ -1062,7 +1066,7 @@ class IntakeServiceTest {
         onFile.add(earlier);
         when(positions.findUnreportedFromMail()).thenReturn(List.of(filed));
 
-        int named = service.attributeUnreported();
+        int named = housekeeping.attributeUnreported();
 
         assertThat(named).isEqualTo(1);
         assertThat(filed.getReportedByCompany()).isSameAs(interscan);
@@ -1081,7 +1085,7 @@ class IntakeServiceTest {
         cargo.setSourceFeedItem(post);
         when(cargoes.findUnbrokeredFromPost()).thenReturn(List.of(cargo));
 
-        assertThat(service.attributeUnreported()).isZero();
+        assertThat(housekeeping.attributeUnreported()).isZero();
         assertThat(cargo.getBrokerCompany()).isNull();
     }
 
@@ -1099,8 +1103,8 @@ class IntakeServiceTest {
         when(directory.current()).thenReturn(new CompanyDirectoryVersion.Version(4, 40, 3, 5, 12));
 
         TenantContext.runAs(1L, () -> {
-            service.attributeUnreported();
-            service.attributeUnreported();
+            housekeeping.attributeUnreported();
+            housekeeping.attributeUnreported();
         });
         // Read once, on the first pass; the second found the directory where the first left it.
         verify(styles, times(1)).read(any(), any());
@@ -1108,7 +1112,7 @@ class IntakeServiceTest {
         // A company, a person or an address was added: the directory moved, so the post is asked
         // again - and this time the firm is there to name.
         when(directory.current()).thenReturn(new CompanyDirectoryVersion.Version(5, 41, 4, 5, 12));
-        TenantContext.runAs(1L, () -> service.attributeUnreported());
+        TenantContext.runAs(1L, () -> housekeeping.attributeUnreported());
         verify(styles, times(2)).read(any(), any());
     }
 
@@ -1157,7 +1161,7 @@ class IntakeServiceTest {
                 + "\"searchedBy\":\"TBN 2\",\"suggestions\":[]}");
         when(items.pendingOfKind(IntakeItemKind.NEW_VESSEL)).thenReturn(List.of(slot));
 
-        service.reweighPending();
+        housekeeping.reweighPending();
 
         assertThat(slot.getStatus()).isEqualTo(IntakeItemStatus.REJECTED);
         assertThat(slot.getResolutionNote()).isEqualTo(IntakeService.PLACEHOLDER_CLOSED);
@@ -1172,7 +1176,7 @@ class IntakeServiceTest {
                 + "\"searchedBy\":\"TBN\",\"suggestions\":[]}");
         when(items.pendingOfKind(IntakeItemKind.NEW_VESSEL)).thenReturn(List.of(numbered));
 
-        service.reweighPending();
+        housekeeping.reweighPending();
 
         assertThat(numbered.getStatus()).isEqualTo(IntakeItemStatus.PENDING);
         verify(items, never()).save(numbered);
@@ -1238,7 +1242,7 @@ class IntakeServiceTest {
         when(lookupService.forItem(6L)).thenReturn(java.util.Optional.of(row));
         when(lookupService.alreadyOnFile(row)).thenReturn(java.util.Optional.of(celia));
 
-        assertThat(service.reconcileIdentifiedHulls()).isEqualTo(1);
+        assertThat(housekeeping.reconcileIdentifiedHulls()).isEqualTo(1);
 
         assertThat(newVessel.getStatus()).isEqualTo(IntakeItemStatus.ACCEPTED);
         assertThat(newVessel.getResolutionNote()).contains("#3");
@@ -1269,7 +1273,7 @@ class IntakeServiceTest {
         newer.setParsedEmail(parsed);
         when(items.pendingOfKind(IntakeItemKind.VESSEL_FIELDS)).thenReturn(List.of(oldest, newer));
 
-        service.reweighPending();
+        housekeeping.reweighPending();
 
         assertThat(newer.getStatus()).isEqualTo(IntakeItemStatus.ACCEPTED);
         assertThat(newer.getResolutionNote()).contains("#1");
@@ -1297,7 +1301,7 @@ class IntakeServiceTest {
                 + "\"vessel\":{\"name\":\"PACIFIC DAWN\",\"dwt\":28500}}");
         when(items.pendingOfKind(IntakeItemKind.VESSEL_FIELDS)).thenReturn(List.of(settled));
 
-        service.reweighPending();
+        housekeeping.reweighPending();
 
         assertThat(settled.getStatus()).isEqualTo(IntakeItemStatus.ACCEPTED);
         assertThat(settled.getResolutionNote()).isEqualTo(IntakeService.NOTHING_LEFT);

@@ -250,7 +250,7 @@ public class IntakeQueryService {
      *
      * <p>The other half of the "Reported by" line: a firm on file opens its record, and one not
      * on file yet but already asked about opens the question, because answering it is how the
-     * reading gains its reporter ({@link IntakeService#attributeUnreported}).
+     * reading gains its reporter ({@link IntakeHousekeeping#attributeUnreported}).
      */
     @Transactional(readOnly = true)
     public java.util.Optional<IntakeItemResponse> pendingCompanyForPosition(Long positionId) {
