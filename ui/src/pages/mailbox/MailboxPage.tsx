@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useSendingToday } from '../../api/hooks';
 import {
-  Alert,
   App,
   Badge,
   Button,
   Card,
   Checkbox,
-  Divider,
   Dropdown,
   Empty,
   Input,
@@ -25,23 +23,16 @@ import {
   BankOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
-  DeleteOutlined,
-  EditOutlined,
   FilterOutlined,
   FolderOpenOutlined,
   FolderOutlined,
   InboxOutlined,
   MailOutlined,
   PaperClipOutlined,
-  SendOutlined,
   SettingOutlined,
-  StopOutlined,
-  SyncOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import type { DataNode } from 'antd/es/tree';
-import dayjs from 'dayjs';
 import {
   useMailFolders,
   useMailMessageMutations,
@@ -52,7 +43,6 @@ import {
 } from '../../mailbox/store';
 import { useIntakeMutations } from '../../intake/store';
 import { useIntakeOn } from '../../capabilities/store';
-import { SendingTodayTags } from '../../components/SendingToday';
 import { usePersistedState } from '../../components/usePersistedState';
 import { useTableControls } from '../../components/useTableControls';
 import ResponsiveTable from '../../components/ResponsiveTable';
@@ -63,28 +53,14 @@ import UnconfirmedCompanyMark from './UnconfirmedCompanyMark';
 import MessageDrawer from './MessageDrawer';
 import FoldersRulesModal from './FoldersRulesModal';
 import QueueResultList, { queueNeedsReport } from './QueueResultList';
+import { RailLabel, RailSection, serverScope, toTree, type Scope } from './MailboxRail';
+import { RelativeDate, SyncBar } from './SyncBar';
 import type {
-  CirculationToday,
   CompanyResponse,
   MailMessage,
-  MailServerFolder,
   MailboxFilter,
   MailboxScope,
 } from '../../api/types';
-
-/**
- * Which folder the rail is showing.
- *
- * <p>Four cases, because there are two kinds of folder and they are different axes. A
- * {@code server} scope is a folder in the mailbox itself — where Zoho's own filters put the
- * message on arrival. A number is one of the app's folders, and 'inbox' is the mail no app
- * rule has claimed; neither of those says anything about where the mail server keeps it.
- * 'all' spans the lot. The API takes them as imapFolder, folderId, unfiled=true and nothing.
- *
- * <p>The string cases are kept as bare strings rather than tidied into one shape because
- * they are what is already in localStorage from before the server folders existed.
- */
-type Scope = 'all' | 'inbox' | number | { server: string };
 
 interface Filters {
   search: string;
@@ -868,305 +844,5 @@ export default function MailboxPage() {
       />
       <FoldersRulesModal open={manageOpen} onClose={() => setManageOpen(false)} />
     </Space>
-  );
-}
-
-/** The scope as the API's imapFolder parameter, and nothing at all when it is not one. */
-function serverScope(scope: Scope): string | undefined {
-  return typeof scope === 'object' ? scope.server : undefined;
-}
-
-/** A heading over a section of the rail, with the section's reason for existing behind it. */
-function RailSection({ title, hint }: { title: string; hint: string }) {
-  return (
-    <div style={{ padding: '10px 12px 4px', borderTop: '1px solid rgba(5,5,5,0.06)' }}>
-      <Tooltip title={hint}>
-        <Typography.Text type="secondary" style={{ fontSize: 11, letterSpacing: 0.4 }}>
-          {title.toUpperCase()}
-        </Typography.Text>
-      </Tooltip>
-    </div>
-  );
-}
-
-/**
- * The icon for a server folder, taken from IMAP's SPECIAL-USE rather than from its name —
- * the names are in whatever language the mailbox was set up in, and on this one the four
- * system folders are Черновики, Отправленные, Спам and Корзина.
- */
-function serverIcon(f: MailServerFolder) {
-  switch (f.specialUse) {
-    case 'INBOX':
-      return <InboxOutlined />;
-    case 'SENT':
-      return <SendOutlined />;
-    case 'DRAFTS':
-      return <EditOutlined />;
-    case 'JUNK':
-      return <StopOutlined />;
-    case 'TRASH':
-      return <DeleteOutlined />;
-    default:
-      return <FolderOutlined />;
-  }
-}
-
-/**
- * The flat list the API returns, assembled into the tree the rail draws.
- *
- * Parents are matched by name, and a folder whose parent is missing from the list — an
- * unselectable branch the server declined to report, say — is hoisted to the top rather than
- * dropped. A folder that cannot be drawn is a folder whose mail cannot be reached.
- */
-function toTree(folders: MailServerFolder[]) {
-  const byName = new Map(folders.map((f) => [f.fullName, f]));
-  const children = new Map<string, MailServerFolder[]>();
-  const roots: MailServerFolder[] = [];
-
-  for (const f of folders) {
-    const parent = f.parentName && byName.has(f.parentName) ? f.parentName : null;
-    if (parent) {
-      children.set(parent, [...(children.get(parent) ?? []), f]);
-    } else {
-      roots.push(f);
-    }
-  }
-
-  const node = (f: MailServerFolder): DataNode => ({
-    key: f.fullName,
-    // A folder that holds no mail of its own is a branch of the tree, not a place to look:
-    // letting it be picked would show an empty table and read as a folder that had lost its
-    // contents.
-    selectable: f.selectable,
-    icon: serverIcon(f),
-    title: <ServerRailLabel folder={f} />,
-    children: (children.get(f.fullName) ?? []).map(node),
-  });
-  return roots.map(node);
-}
-
-/**
- * One server folder in the rail: its name, the unread badge, and — behind the tooltip — how
- * much of it has actually been synced.
- *
- * The two numbers are worth keeping apart. The badge counts unread mail the app holds; the
- * server's own count is what the folder holds in the mailbox. A first sync reaches back
- * thirty days and drains a backlog over several polls, so "26 there, 18 here" is a normal
- * state, and a rail that quietly showed only the second number would be lying by omission.
- */
-function ServerRailLabel({ folder }: { folder: MailServerFolder }) {
-  const behind =
-    folder.serverTotal != null && folder.serverTotal > folder.total
-      ? folder.serverTotal - folder.total
-      : 0;
-
-  const hint = [
-    `${folder.total} synced${behind ? ` of ${folder.serverTotal} in the mailbox` : ''}`,
-    folder.lastStatus === 'FAILED' ? `Last sync failed: ${folder.lastError}` : null,
-    folder.lastSyncAt
-      ? `Last read ${dayjs(folder.lastSyncAt).format('YYYY-MM-DD HH:mm')}`
-      : 'Not read yet',
-    folder.present ? null : 'No longer on the server — kept for the mail already synced',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  return (
-    <Tooltip title={hint} mouseEnterDelay={0.4}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-        <span
-          style={{
-            flex: 1,
-            width: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            textDecoration: folder.present ? undefined : 'line-through',
-          }}
-        >
-          {folder.displayName}
-        </span>
-        {folder.lastStatus === 'FAILED' && <Tag color="error">!</Tag>}
-        {folder.unread > 0 && <Badge count={folder.unread} size="small" overflowCount={999} />}
-      </span>
-    </Tooltip>
-  );
-}
-
-/** A folder name with its unread count — the badge is the only thing that draws the eye. */
-function RailLabel({ name, unread }: { name: string; unread: number }) {
-  return (
-    <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <span>{name}</span>
-      {unread > 0 && <Badge count={unread} size="small" overflowCount={999} />}
-    </span>
-  );
-}
-
-/** Today shows a time, this year a date, anything older the year too. */
-function RelativeDate({ value }: { value: string }) {
-  const d = dayjs(value);
-  const format = d.isSame(dayjs(), 'day')
-    ? 'HH:mm'
-    : d.isSame(dayjs(), 'year')
-      ? 'D MMM HH:mm'
-      : 'D MMM YYYY';
-  return (
-    <Tooltip title={d.format('YYYY-MM-DD HH:mm')}>
-      <span>{d.format(format)}</span>
-    </Tooltip>
-  );
-}
-
-/** The muted, small type the bar's supporting facts are set in. */
-const BAR_NOTE: React.CSSProperties = { fontSize: 12 };
-
-/**
- * What the sync is doing, and why it is not doing it.
- *
- * <p>Shown above the mail rather than tucked into a settings screen: an inbox that stopped
- * syncing three days ago looks exactly like an inbox where nothing has arrived, and the
- * whole tab is misleading until that is said out loud.
- *
- * <p>A healthy mailbox says so in a strip built like the rest of the tab — the same Card as
- * the rail and the table, one line of quiet type, the fetch control at the end of it. It was
- * a green success Alert, which is the wrong shape twice over: an Alert is a thing that has
- * happened and wants reading, and "the mail is arriving normally" is the permanent state of
- * this tab, so it shouted a colour at the top of the page all day and left Fetch now hanging
- * off the side of it as an alert's afterthought rather than as the tab's own control.
- *
- * <p>The Alerts are kept for the two states that really are alerts — not configured, and the
- * last pass failed — and now sit under the strip, so the fetch button is in one place whether
- * or not anything is wrong.
- */
-function SyncBar({
-  status,
-  today,
-  onSync,
-  syncing,
-}: {
-  today?: CirculationToday;
-  status?: import('../../api/types').MailboxStatus;
-  onSync: () => void;
-  syncing: boolean;
-}) {
-  if (!status) return null;
-
-  const failed = status.lastStatus === 'FAILED';
-  const dot = !status.configured ? 'default' : syncing ? 'processing' : failed ? 'error' : 'success';
-  const every = Math.round(status.pollIntervalMs / 60000);
-
-  return (
-    // A column rather than a fragment: the strip and an alert under it are two blocks, and
-    // the page's own Space cannot see inside a component to put a gap between them.
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Card size="small" styles={{ body: { padding: '6px 12px' } }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            rowGap: 6,
-            flexWrap: 'wrap',
-            minWidth: 0,
-          }}
-        >
-          {/* The state of the mailbox as a dot beside its own address: it is either fine,
-              working, or broken, and that is one glyph's worth of information. */}
-          <Badge status={dot} />
-          <Typography.Text strong ellipsis style={{ maxWidth: 240 }}>
-            {status.username ?? 'Mailbox'}
-          </Typography.Text>
-
-          <Divider type="vertical" style={{ margin: 0, height: 16 }} />
-
-          <Tooltip title="Every folder in the mailbox is mirrored; the rail on the left is that tree">
-            <Typography.Text type="secondary" style={BAR_NOTE}>
-              {status.folderCount} folder{status.folderCount === 1 ? '' : 's'}
-            </Typography.Text>
-          </Tooltip>
-          <Typography.Text type="secondary" style={BAR_NOTE}>
-            {status.unread} unread of {status.totalMessages}
-          </Typography.Text>
-
-          {/* The day's outgoing volume, on the tab where the replies that swell it are
-              written. The same tags the Circulars and Settings tabs show, from the same
-              query — three places quoting one number rather than three counting it. */}
-          <Divider type="vertical" style={{ margin: 0, height: 16 }} />
-          <SendingTodayTags today={today} />
-
-          {/* Pushes the fetch control to the far end, where the eye is not passing over it
-              on the way to the mail. */}
-          <span style={{ flex: 1, minWidth: 24 }} />
-
-          <Typography.Text type="secondary" style={BAR_NOTE}>
-            {syncing ? (
-              'reading the mailbox…'
-            ) : status.lastSyncAt ? (
-              <>
-                fetched <RelativeDate value={status.lastSyncAt} /> · {status.lastStored} new of{' '}
-                {status.lastFetched} read
-              </>
-            ) : (
-              'not fetched yet'
-            )}
-          </Typography.Text>
-
-          <Tooltip
-            title={
-              status.configured
-                ? `Read the mailbox now. It is read on its own every ${every} min.`
-                : 'Not configured — see below'
-            }
-          >
-            {/* Ghost rather than solid: it is the tab's own control and should look like one,
-                but nothing here needs doing — the mail arrives without it being pressed. The
-                icon spins in place instead of the button going into antd's loading state,
-                which would swap the icon for a spinner and shift the label as it did so. */}
-            <Button
-              type="primary"
-              ghost
-              icon={<SyncOutlined spin={syncing} />}
-              disabled={!status.configured || syncing}
-              onClick={onSync}
-            >
-              {syncing ? 'Fetching…' : 'Fetch now'}
-            </Button>
-          </Tooltip>
-        </div>
-      </Card>
-
-      {!status.configured && (
-        <Alert
-          type="warning"
-          showIcon
-          message="The mailbox is not being read"
-          description={
-            // A personal mailbox is set up on the Settings tab; only the server's own is a
-            // matter of environment variables, and its missing list names them.
-            status.missingSettings.some((m) => m.includes('Settings')) ? (
-              <>
-                Still needed: {status.missingSettings.join(', ')}. Add your mailbox on the{' '}
-                <a href="/settings">Settings</a> tab. Until then this tab shows whatever was synced before.
-              </>
-            ) : (
-              <>
-                Set {status.missingSettings.join(', ')} in <code>.env</code> and restart the api
-                container. Until then this tab shows whatever was synced before.
-              </>
-            )
-          }
-        />
-      )}
-
-      {status.configured && failed && (
-        <Alert
-          type="error"
-          showIcon
-          message={`Last sync failed — ${dayjs(status.lastSyncAt).format('YYYY-MM-DD HH:mm')}`}
-          description={status.lastError}
-        />
-      )}
-    </div>
   );
 }
