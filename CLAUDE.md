@@ -1159,7 +1159,7 @@ So three things stop and become `intake_items`:
   **A hull the lookup identifies afterwards merges the same way**, and until it did the
   conversion was a hole straight through this rule. A name nothing here carries raises a
   `NEW_VESSEL` item; the lookup finds her number on a hull on file and
-  `IntakeService#convertToFieldsReview` rewrites the item — and because it is no longer a
+  `IntakeHousekeeping#convertToFieldsReview` rewrites the item — and because it is no longer a
   pending `NEW_VESSEL`, the next copy of the same list is not recognised as a repeat, raises
   a fresh one, and that converts in its turn. FELIX stood in the queue three times over,
   MAGDALENA three times, C.EPSILON twice. The conversion now folds into the question already
@@ -1199,7 +1199,7 @@ So three things stop and become `intake_items`:
   `intake_items.minor` and waits on the Intake tab's **Minor updates** sub-tab, off the
   Needs review count, with minor rows starting unticked and their reason printed beside them.
   The flag is recomputed when another arrival merges in and by a timed pass every half hour
-  (`IntakeService.reweighPending`, from `IntakeReconcileRunner`), because the record moves on
+  (`IntakeHousekeeping.reweighPending`, from `IntakeReconcileRunner`), because the record moves on
   its own. Not every tick: the pass reads in proportion to the queue, and on a metered database that read is
   billed as network transfer (see "Database transfer" below).
 - **`COMPANY_DETAILS`** — the firm that signed it, against the firm on file. Every circular
@@ -1258,7 +1258,7 @@ So three things stop and become `intake_items`:
   hold up Needs review — the minor flag is set when it is raised and when a later sighting joins
   it. The cargo's drawer lists its waiting merges (`GET /intake/cargoes/{id}/possible-duplicates`),
   each with the reading it arrived with, why it was raised, and its sources. The reweigh pass
-  (`IntakeService.reweighPending`, the same timer as the vessel and company questions) re-runs the
+  (`IntakeHousekeeping.reweighPending`, the same timer as the vessel and company questions) re-runs the
   anchors on each waiting merge against its cargo as it stands: one that has become CERTAIN is
   merged there and then, gap-fill only, and its answer notes "Merged automatically" with the
   anchors; one whose cargo is no longer recognised on arrival (fixed, failed, withdrawn) is left for
@@ -1357,6 +1357,14 @@ nothing stored between reading and saving, and an abandoned paste costs nothing.
 - **Tests carry no correspondent's details.** The reader's samples copy the layout of real
   signatures and nothing else — invented firms, people and `.example` domains — because a test
   file is published with the repository.
+
+**Where the code is** (`service/parser`). `IntakeService` decides what an arrival means and is
+the only class that raises an item. It leans on `IntakeArrivals` (who told us), `IntakeRecords`
+(writes to positions, vessels and cargoes) and `IntakeItems` (the items themselves: save, merge,
+close). A person answering an item is `IntakeReview`. The timed passes behind
+`IntakeReconcileRunner` are `IntakeHousekeeping`: reweighing, late sender attribution, hulls a
+lookup identified. The endpoints are four controllers under one `/api/v1/intake` path: paste,
+sweep, review and settings.
 
 ### Looking a hull up on the open web
 
@@ -1621,6 +1629,17 @@ The code in this repo carries unusually long explanatory comments on the *why* o
 — especially where a simpler-looking alternative was rejected. Match that when touching those
 files; a change that silently contradicts one of those comments is a bug report waiting to
 happen. Follow the density and idiom of the surrounding code.
+
+Some mechanisms have one shared copy. Use it rather than writing a private one, which is how
+there came to be about forty-five:
+- string checks are `service/Text`; its three to-null variants differ on purpose;
+- a settings class's typed reads and writes are `SettingsStore`'s `readInt`/`readBounded`/
+  `readText`/`put`/`putOrClear`;
+- a per-desk background job with one worker is `tenancy/DeskRuns`;
+- "this deployment has not set X up" is `NotConfiguredException`.
+
+In the UI, a query more than one component asks for is one hook (`api/hooks.ts` or the
+feature's `store.ts`), so its cache key cannot drift.
 
 Secrets live in `.env` (gitignored) with `.env.example` as the annotated template. Note that
 `.gitignore` covers `.env` but **not** `.env.bak*` — check `git status` before staging, and

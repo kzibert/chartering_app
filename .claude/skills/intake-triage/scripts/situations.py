@@ -26,13 +26,13 @@ SITUATIONS = {
     "PLAUSIBILITY_RECORD": ("The record holds the impossible figure; the email fixes it", "VesselFieldDiff plausibility bands; data fix"),
     "ROUNDED_FIGURE": ("Email gives a round 'about' figure against an exact one", "VesselFieldDiff.smallDifference; creation from lookup"),
     # the queue's own bookkeeping
-    "QUEUE_DUPLICATE_PENDING": ("Two pending items are one hull / one firm / one cargo", "IntakeService dedupe on raise and reweigh"),
+    "QUEUE_DUPLICATE_PENDING": ("Two pending items are one hull / one firm / one cargo", "IntakeService dedupe on raise; IntakeHousekeeping on reweigh"),
     "QUEUE_ALREADY_SETTLED": ("Answered or made moot by the automatic pass before review", "reconcile / reweigh timing"),
     "QUEUE_NOTHING_NEW": ("Everything the item says is already on file", "aggregate compare before raising"),
     # the web lookup
     "MATCH_NAME_REUSED": ("Matched by a name (current or former) another ship now carries; lookup names her IMO otherwise, the email describes a different hull", "IntakeResolver name tier; lookup name disagreement"),
     "LOOKUP_CORROBORATED_CREATE": ("Lookup corroborated, IMO not on file: create her with it", "auto-create rule (needs a decision)"),
-    "LOOKUP_IMO_ON_FILE": ("Lookup IMO already on a hull here: link", "IntakeService.reconcileIdentifiedHulls"),
+    "LOOKUP_IMO_ON_FILE": ("Lookup IMO already on a hull here: link", "IntakeHousekeeping.reconcileIdentifiedHulls"),
     "LOOKUP_AGREES_RECORD": ("Corroborated lookup agrees with the record against the email", "VesselReviewPolicy: minor / auto-keep"),
     "LOOKUP_AGREES_EMAIL": ("Corroborated lookup agrees with the email against the record", "VesselReviewPolicy: pre-tick / auto-accept"),
     "LOOKUP_WRONG_CANDIDATE": ("Lookup hit contradicts size / age / type", "LookupMatcher"),
