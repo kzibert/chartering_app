@@ -4,6 +4,7 @@ import com.chartering.audit.ChangeContext;
 import com.chartering.model.*;
 import com.chartering.repository.*;
 import com.chartering.service.CargoService;
+import com.chartering.service.Text;
 import com.chartering.service.VesselService;
 import com.chartering.service.lookup.VesselLookupService;
 import com.chartering.service.QuantityTolerance;
@@ -1087,7 +1088,7 @@ public class IntakeService {
         } else {
             item.setKind(IntakeItemKind.VESSEL_FIELDS);
             item.setVesselId(vessel.getId());
-            item.setSubjectLabel(truncate(vessel.getName()));
+            item.setSubjectLabel(Text.truncate(vessel.getName(), 255));
             item.setPayload(write(new IntakePayloads.VesselFields(
                     vessel.getId(), vessel.getName(),
                     matchNote(IntakeResolver.VesselMatch.LOOKUP_IMO), payload.vessel(),
@@ -1279,7 +1280,7 @@ public class IntakeService {
         item.setKind(kind);
         item.setVesselId(vesselId);
         item.setCargoId(cargoId);
-        item.setSubjectLabel(truncate(label));
+        item.setSubjectLabel(Text.truncate(label, 255));
         item.setPayload(write(payload));
         return items.save(item);
     }
@@ -2190,11 +2191,6 @@ public class IntakeService {
         // how the repeat stays off the desk, and the reviewer should know that is what it is.
         if (c.getStatus() == CargoStatus.NOT_WORKABLE) sb.append(" (marked not workable)");
         return sb.toString();
-    }
-
-    private static String truncate(String s) {
-        if (s == null) return null;
-        return s.length() <= 255 ? s : s.substring(0, 255);
     }
 
     private String write(Object payload) {

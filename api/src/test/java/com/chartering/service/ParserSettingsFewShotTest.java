@@ -57,6 +57,9 @@ class ParserSettingsFewShotTest {
             ((Collection<String>) call.getArgument(0)).forEach(table::remove);
             return null;
         }).when(repository).deleteByKeyIn(anyCollection());
+        // The writes are the store's own code over the reads and writes stubbed above.
+        org.mockito.Mockito.doCallRealMethod().when(repository).put(any(), any());
+        org.mockito.Mockito.doCallRealMethod().when(repository).putOrClear(any(), any(), any());
         settings = new ParserSettings(repository, new ParserProperties());
     }
 

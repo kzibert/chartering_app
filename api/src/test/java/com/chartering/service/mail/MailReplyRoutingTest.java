@@ -3,7 +3,7 @@ package com.chartering.service.mail;
 import com.chartering.config.MailCampaignProperties;
 import com.chartering.dto.MailComposeRequest;
 import com.chartering.dto.MailReplyRequest;
-import com.chartering.exception.MailNotConfiguredException;
+import com.chartering.exception.NotConfiguredException;
 import com.chartering.model.MailMessage;
 import com.chartering.model.MailReply;
 import com.chartering.repository.ContactRepository;
@@ -146,7 +146,7 @@ class MailReplyRoutingTest {
         // No SMTP sender is configured on this mock, so the reply stops at that check — which
         // is itself the proof it went down the SMTP path and never looked at Brevo.
         assertThatThrownBy(() -> service.reply(7L, request()))
-                .isInstanceOf(MailNotConfiguredException.class)
+                .isInstanceOf(NotConfiguredException.class)
                 .hasMessageContaining("No SMTP transport");
         verify(brevo, never()).send(any(), any(), any(), any(), any(), any(), any());
     }
@@ -192,7 +192,7 @@ class MailReplyRoutingTest {
         when(brevo.missingSettings(MAILBOX)).thenReturn(List.of("BREVO_API_KEY"));
 
         assertThatThrownBy(() -> service.reply(7L, request()))
-                .isInstanceOf(MailNotConfiguredException.class)
+                .isInstanceOf(NotConfiguredException.class)
                 .hasMessageContaining("BREVO_API_KEY");
         verify(brevo, never()).send(any(), any(), any(), any(), any(), any(), any());
     }
@@ -204,7 +204,7 @@ class MailReplyRoutingTest {
         props.setEnabled(false);
 
         assertThatThrownBy(() -> service.reply(7L, request()))
-                .isInstanceOf(MailNotConfiguredException.class)
+                .isInstanceOf(NotConfiguredException.class)
                 .hasMessageContaining("MAIL_ENABLED");
         verify(brevo, never()).send(any(), any(), any(), any(), any(), any(), any());
     }
@@ -238,7 +238,7 @@ class MailReplyRoutingTest {
         props.setEnabled(false);
 
         assertThatThrownBy(() -> service.compose(composeRequest()))
-                .isInstanceOf(MailNotConfiguredException.class)
+                .isInstanceOf(NotConfiguredException.class)
                 .hasMessageContaining("The message has not been sent");
         verify(replies, never()).save(any());
     }

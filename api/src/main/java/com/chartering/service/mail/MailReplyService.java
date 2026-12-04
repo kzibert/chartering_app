@@ -7,7 +7,7 @@ import com.chartering.dto.MailComposeRequest;
 import com.chartering.dto.MailPreviewResponse;
 import com.chartering.dto.MailReplyRequest;
 import com.chartering.dto.MailReplyResponse;
-import com.chartering.exception.MailNotConfiguredException;
+import com.chartering.exception.NotConfiguredException;
 import com.chartering.exception.MailSendFailedException;
 import com.chartering.exception.ResourceNotFoundException;
 import com.chartering.model.Company;
@@ -23,6 +23,7 @@ import com.chartering.service.HtmlSanitizer;
 import com.chartering.service.MailTemplateService;
 import com.chartering.service.SettingsService.CirculationSettings;
 import com.chartering.service.SettingsService;
+import com.chartering.service.Text;
 import com.chartering.tenancy.TenantContext;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -285,7 +286,7 @@ public class MailReplyService {
         LinkedHashSet<String> out = new LinkedHashSet<>();
         if (cc != null) {
             for (String a : cc) {
-                if (!isSet(a)) continue;
+                if (!Text.hasText(a)) continue;
                 String t = a.trim();
                 if (t.equalsIgnoreCase(to)) continue;
                 if (out.stream().noneMatch(x -> x.equalsIgnoreCase(t))) out.add(t);
@@ -303,13 +304,13 @@ public class MailReplyService {
      */
     private JavaMailSenderImpl requireRoute(CirculationSettings cfg, CircularProvider route, String what) {
         if (!props.isEnabled()) {
-            throw new MailNotConfiguredException(
+            throw new NotConfiguredException(
                     "Sending is switched off on this server (MAIL_ENABLED), so nothing can go "
                             + "out from here. The " + what + " has not been sent.");
         }
         List<String> missing = missingSettings(cfg);
         if (!missing.isEmpty()) {
-            throw new MailNotConfiguredException(
+            throw new NotConfiguredException(
                     (route == CircularProvider.BREVO
                             ? "Brevo is not fully configured, so the " + what + " was not sent. Still "
                             : "The mailbox is not fully configured, so the " + what + " was not sent. Still ")
@@ -317,7 +318,7 @@ public class MailReplyService {
         }
         JavaMailSenderImpl sender = route == CircularProvider.BREVO ? null : transport.senderFor(cfg);
         if (route == CircularProvider.SMTP && sender == null) {
-            throw new MailNotConfiguredException(
+            throw new NotConfiguredException(
                     "No SMTP transport is configured on this server, so the " + what + " was not sent.");
         }
         return sender;
@@ -479,7 +480,7 @@ public class MailReplyService {
             // recipient's client threads on these headers, not on "Re:". References carries
             // only the message answered — the chain above it lives in headers the sync does
             // not store, and a short true chain threads where a guessed one does not.
-            if (isSet(inReplyTo)) {
+            if (Text.hasText(inReplyTo)) {
                 mime.setHeader("In-Reply-To", inReplyTo);
                 mime.setHeader("References", inReplyTo);
             }
@@ -509,7 +510,7 @@ public class MailReplyService {
             throw new MailSendFailedException(
                     "The mail server would not send this %s. %s:%d, as %s, said: %s"
                             .formatted(what, sender.getHost(), sender.getPort(),
-                                    isSet(sender.getUsername()) ? sender.getUsername() : "no user",
+                                    Text.hasText(sender.getUsername()) ? sender.getUsername() : "no user",
                                     CircularSendException.rootMessage(e)), e);
         }
     }
@@ -533,17 +534,13 @@ public class MailReplyService {
         return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
-    private static boolean isSet(String s) {
-        return s != null && !s.isBlank();
-    }
-
     /**
      * Enough of a check to keep a non-address out of a From header, and no more. Real
      * address validation belongs to the {@code @Email} constraint on what the user typed;
      * this only asks whether a configured SMTP username is the mailbox or a bare login.
      */
     private static boolean isAddress(String s) {
-        if (!isSet(s)) {
+        if (!Text.hasText(s)) {
             return false;
         }
         int at = s.indexOf('@');

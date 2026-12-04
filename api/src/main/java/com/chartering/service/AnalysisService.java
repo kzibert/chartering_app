@@ -394,14 +394,14 @@ public class AnalysisService {
 
         AnalysisSample s = new AnalysisSample();
         s.setSource(AnalysisSample.SOURCE_PASTED);
-        s.setFromAddress(blankToNull(req.fromAddress()));
-        s.setFromName(blankToNull(req.fromName()));
-        s.setSubject(blankToNull(req.subject()));
+        s.setFromAddress(Text.stripToNull(req.fromAddress()));
+        s.setFromName(Text.stripToNull(req.fromName()));
+        s.setSubject(Text.stripToNull(req.subject()));
         // No Message-ID: a pasted sample has no identity on any server, and inventing one
         // would put a value in the dedupe column that matches nothing and protects nothing.
         s.setReceivedAt(req.receivedAt() != null ? req.receivedAt() : LocalDateTime.now());
         s.setBodyText(body);
-        s.setNotes(blankToNull(req.notes()));
+        s.setNotes(Text.stripToNull(req.notes()));
         s.setCreatedBy(currentUser());
         return toDetail(samples.save(s));
     }
@@ -421,9 +421,9 @@ public class AnalysisService {
         AnalysisSample s = find(id);
 
         if (req.label() != null) s.setLabel(req.label());
-        if (req.notes() != null) s.setNotes(blankToNull(req.notes()));
+        if (req.notes() != null) s.setNotes(Text.stripToNull(req.notes()));
         if (req.annotation() != null) {
-            String annotation = blankToNull(req.annotation());
+            String annotation = Text.stripToNull(req.annotation());
             if (annotation != null) validateJson(annotation);
             s.setAnnotation(annotation);
         }
@@ -543,10 +543,6 @@ public class AnalysisService {
         if (body == null) return null;
         String flat = body.replaceAll("\\s+", " ").strip();
         return flat.length() <= SNIPPET_CHARS ? flat : flat.substring(0, SNIPPET_CHARS) + "…";
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.strip();
     }
 
     private static String currentUser() {

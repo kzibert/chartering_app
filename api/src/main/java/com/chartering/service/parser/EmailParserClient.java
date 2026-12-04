@@ -4,6 +4,7 @@ import com.chartering.config.ParserProperties;
 import com.chartering.service.AnalysisAnnotationTemplates;
 import com.chartering.service.ModelEndpoint;
 import com.chartering.service.ParserSettings;
+import com.chartering.service.Text;
 import com.chartering.service.TrainingTurns;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -194,7 +195,7 @@ public class EmailParserClient {
                 throw cloudRefusal(response.statusCode(), response.body());
             }
             throw new ParserUnavailableException("The model answered HTTP " + response.statusCode()
-                    + ": " + abbreviate(response.body()));
+                    + ": " + Text.abbreviate(response.body()));
         }
 
         try {
@@ -202,7 +203,7 @@ public class EmailParserClient {
             JsonNode message = body.path("choices").path(0).path("message").path("content");
             if (message.isMissingNode() || !message.isTextual()) {
                 throw new ParserUnavailableException(
-                        "The model's reply carried no message content: " + abbreviate(response.body()));
+                        "The model's reply carried no message content: " + Text.abbreviate(response.body()));
             }
             lastError = null;
             int promptChars = user.length();
@@ -215,7 +216,7 @@ public class EmailParserClient {
         } catch (IOException e) {
             lastError = e.getMessage();
             throw new ParserUnavailableException(
-                    "The model's reply was not JSON: " + abbreviate(response.body()), e);
+                    "The model's reply was not JSON: " + Text.abbreviate(response.body()), e);
         }
     }
 
@@ -429,9 +430,9 @@ public class EmailParserClient {
             case 401, 403 -> new ParserUnavailableException(
                     "The cloud provider refused the API key (HTTP " + status + ").");
             case 400, 413, 422 -> new IllegalStateException(
-                    "The cloud model refused this email (HTTP " + status + "): " + abbreviate(body));
+                    "The cloud model refused this email (HTTP " + status + "): " + Text.abbreviate(body));
             default -> new ParserUnavailableException(
-                    "The cloud model answered HTTP " + status + ": " + abbreviate(body));
+                    "The cloud model answered HTTP " + status + ": " + Text.abbreviate(body));
         };
     }
 
@@ -525,7 +526,7 @@ public class EmailParserClient {
             if (response.statusCode() / 100 != 2) {
                 throw new ParserUnavailableException(response.statusCode() == 401 || response.statusCode() == 403
                         ? "The cloud provider refused the API key (HTTP " + response.statusCode() + ")."
-                        : "HTTP " + response.statusCode() + " from " + models + ": " + abbreviate(response.body()));
+                        : "HTTP " + response.statusCode() + " from " + models + ": " + Text.abbreviate(response.body()));
             }
             return readModels(json.readTree(response.body()));
         } catch (InterruptedException e) {
@@ -575,12 +576,5 @@ public class EmailParserClient {
         return trimmed.length() <= props.getMaxBodyChars()
                 ? trimmed
                 : trimmed.substring(0, props.getMaxBodyChars());
-    }
-
-    /** Enough of a bad reply to recognise it, without putting a megabyte in a text column. */
-    private static String abbreviate(String s) {
-        if (s == null) return "";
-        String flat = s.replaceAll("\\s+", " ").strip();
-        return flat.length() <= 300 ? flat : flat.substring(0, 300) + "…";
     }
 }

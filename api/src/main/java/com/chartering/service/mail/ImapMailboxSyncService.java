@@ -1,10 +1,11 @@
 package com.chartering.service.mail;
 
 import com.chartering.config.MailboxProperties;
-import com.chartering.exception.MailNotConfiguredException;
+import com.chartering.exception.NotConfiguredException;
 import com.chartering.model.MailServerFolder;
 import com.chartering.model.MailSyncState;
 import com.chartering.repository.MailSyncStateRepository;
+import com.chartering.service.Text;
 import com.chartering.tenancy.TenantContext;
 import jakarta.annotation.PreDestroy;
 import jakarta.mail.FetchProfile;
@@ -143,7 +144,7 @@ public class ImapMailboxSyncService {
         if (!missing.isEmpty()) {
             // Not a bad request and not a conflict: the caller asked for something reasonable
             // and the server has not been given what it needs to do it.
-            throw new MailNotConfiguredException(
+            throw new NotConfiguredException(
                     "The mailbox is not configured. Missing: " + String.join(", ", missing));
         }
         MailAccounts.Mailbox mailbox = accounts.current().orElseThrow();
@@ -172,12 +173,12 @@ public class ImapMailboxSyncService {
         List<String> missing = new ArrayList<>();
         if (mailbox.environment()) {
             if (!props.isEnabled()) missing.add("IMAP_ENABLED=true");
-            if (isBlank(props.getHost())) missing.add("IMAP_HOST");
+            if (Text.isBlank(props.getHost())) missing.add("IMAP_HOST");
             // Through the resolver, so a blank IMAP_USERNAME reports as missing only when the
             // SMTP one cannot stand in for it - which is the whole point of the fallback.
-            if (isBlank(mailbox.username())) missing.add("IMAP_USERNAME (or MAIL_USERNAME)");
-            if (isBlank(mailbox.password())) missing.add("IMAP_PASSWORD (or MAIL_PASSWORD)");
-        } else if (isBlank(mailbox.password())) {
+            if (Text.isBlank(mailbox.username())) missing.add("IMAP_USERNAME (or MAIL_USERNAME)");
+            if (Text.isBlank(mailbox.password())) missing.add("IMAP_PASSWORD (or MAIL_PASSWORD)");
+        } else if (Text.isBlank(mailbox.password())) {
             missing.add("your mailbox password, saved again (Settings > My mailbox)");
         }
         return missing;
@@ -340,7 +341,7 @@ public class ImapMailboxSyncService {
         List<MailServerFolderService.Discovered> out = new ArrayList<>(listed.length);
         for (Folder f : listed) {
             String fullName = f.getFullName();
-            if (isBlank(fullName)) continue;
+            if (Text.isBlank(fullName)) continue;
 
             boolean holdsMail = (f.getType() & Folder.HOLDS_MESSAGES) != 0;
             out.add(new MailServerFolderService.Discovered(
@@ -361,7 +362,7 @@ public class ImapMailboxSyncService {
         try {
             Folder parent = f.getParent();
             String name = parent == null ? null : parent.getFullName();
-            return isBlank(name) ? null : name;
+            return Text.isBlank(name) ? null : name;
         } catch (MessagingException e) {
             return null;
         }
@@ -571,8 +572,8 @@ public class ImapMailboxSyncService {
                 folderName,
                 // An address is required by the schema: a message with no parseable sender
                 // is still mail that arrived, and hiding it would be worse than labelling it.
-                from != null && from.getAddress() != null ? truncate(from.getAddress(), 320) : "unknown",
-                from != null ? truncate(from.getPersonal(), 255) : null,
+                from != null && from.getAddress() != null ? Text.truncate(from.getAddress(), 320) : "unknown",
+                from != null ? Text.truncate(from.getPersonal(), 255) : null,
                 addresses(m, Message.RecipientType.TO),
                 addresses(m, Message.RecipientType.CC),
                 subjectQuietly(m),
@@ -590,7 +591,7 @@ public class ImapMailboxSyncService {
     private static String messageIdOf(Message m) {
         try {
             if (m instanceof MimeMessage mime) {
-                return truncate(mime.getMessageID(), 998);
+                return Text.truncate(mime.getMessageID(), 998);
             }
         } catch (MessagingException e) {
             log.debug("No readable Message-ID on a message: {}", e.toString());
@@ -689,11 +690,6 @@ public class ImapMailboxSyncService {
                 : LocalDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), ZoneId.systemDefault());
     }
 
-    private static String truncate(String value, int max) {
-        if (value == null) return null;
-        return value.length() <= max ? value : value.substring(0, max);
-    }
-
     // ---------------------------------------------------------------- state
 
     /**
@@ -754,10 +750,6 @@ public class ImapMailboxSyncService {
         } catch (MessagingException e) {
             log.debug("Closing the mail store failed: {}", e.toString());
         }
-    }
-
-    private static boolean isBlank(String s) {
-        return s == null || s.isBlank();
     }
 
     @PreDestroy

@@ -233,9 +233,9 @@ public class ParserSettings {
                 .stream()
                 .collect(Collectors.toMap(AppSetting::getKey, AppSetting::getValue));
         return new Values(
-                readInt(stored, SWEEP_INTERVAL_MINUTES, DEFAULT_INTERVAL_MINUTES),
-                readInt(stored, SWEEP_BATCH_SIZE, DEFAULT_BATCH_SIZE),
-                readInt(stored, SWEEP_MAX_AGE_DAYS, DEFAULT_MAX_AGE_DAYS));
+                SettingsStore.readInt(stored, SWEEP_INTERVAL_MINUTES, DEFAULT_INTERVAL_MINUTES),
+                SettingsStore.readInt(stored, SWEEP_BATCH_SIZE, DEFAULT_BATCH_SIZE),
+                SettingsStore.readInt(stored, SWEEP_MAX_AGE_DAYS, DEFAULT_MAX_AGE_DAYS));
     }
 
     public static Values defaults() {
@@ -271,11 +271,11 @@ public class ParserSettings {
     public ModelEndpoint endpoint() {
         Map<String, String> stored = repository.findByKeyIn(MODEL_KEYS).stream()
                 .collect(Collectors.toMap(AppSetting::getKey, AppSetting::getValue));
-        String configuredUrl = blankToEmpty(props.getUrl());
-        String configuredModel = blankToEmpty(props.getModel());
+        String configuredUrl = Text.stripToEmpty(props.getUrl());
+        String configuredModel = Text.stripToEmpty(props.getModel());
         return new ModelEndpoint(
-                readText(stored, MODEL_URL, configuredUrl),
-                readText(stored, MODEL_NAME, configuredModel),
+                SettingsStore.readText(stored, MODEL_URL, configuredUrl),
+                SettingsStore.readText(stored, MODEL_NAME, configuredModel),
                 configuredUrl,
                 configuredModel);
     }
@@ -290,12 +290,12 @@ public class ParserSettings {
     @Transactional
     public ModelEndpoint updateEndpoint(String modelUrl, String modelName) {
         if (modelUrl != null) {
-            putOrClear(MODEL_URL,
+            repository.putOrClear(MODEL_URL,
                     modelUrl.isBlank() ? "" : ModelEndpoint.requireCompletionsUrl(modelUrl),
-                    blankToEmpty(props.getUrl()));
+                    Text.stripToEmpty(props.getUrl()));
         }
         if (modelName != null) {
-            putOrClear(MODEL_NAME, modelName.strip(), blankToEmpty(props.getModel()));
+            repository.putOrClear(MODEL_NAME, modelName.strip(), Text.stripToEmpty(props.getModel()));
         }
         ModelEndpoint endpoint = endpoint();
         log.info("Parser model endpoint: {}{} ({})", endpoint.url(),
@@ -324,8 +324,8 @@ public class ParserSettings {
         Map<String, String> stored = repository.findByKeyIn(FEW_SHOT_KEYS).stream()
                 .collect(Collectors.toMap(AppSetting::getKey, AppSetting::getValue));
         return new FewShot(
-                readBounded(stored, FEW_SHOT_EXAMPLES, DEFAULT_FEW_SHOT_EXAMPLES, 0, MAX_FEW_SHOT_EXAMPLES),
-                readBounded(stored, FEW_SHOT_MAX_CHARS, DEFAULT_FEW_SHOT_MAX_CHARS,
+                SettingsStore.readBounded(stored, FEW_SHOT_EXAMPLES, DEFAULT_FEW_SHOT_EXAMPLES, 0, MAX_FEW_SHOT_EXAMPLES),
+                SettingsStore.readBounded(stored, FEW_SHOT_MAX_CHARS, DEFAULT_FEW_SHOT_MAX_CHARS,
                         MIN_FEW_SHOT_MAX_CHARS, MAX_FEW_SHOT_MAX_CHARS));
     }
 
@@ -343,11 +343,11 @@ public class ParserSettings {
     public FewShot updateFewShot(Integer examples, Integer maxChars) {
         if (examples != null) {
             requireFewShotExamples(examples);
-            put(FEW_SHOT_EXAMPLES, String.valueOf(examples));
+            repository.put(FEW_SHOT_EXAMPLES, String.valueOf(examples));
         }
         if (maxChars != null) {
             requireFewShotMaxChars(maxChars);
-            put(FEW_SHOT_MAX_CHARS, String.valueOf(maxChars));
+            repository.put(FEW_SHOT_MAX_CHARS, String.valueOf(maxChars));
         }
         FewShot values = fewShot();
         log.info("Parser few-shot settings updated: {} examples, {} characters",
@@ -371,11 +371,11 @@ public class ParserSettings {
     public ModelEndpoint cloudEndpoint() {
         Map<String, String> stored = repository.findByKeyIn(CLOUD_MODEL_KEYS).stream()
                 .collect(Collectors.toMap(AppSetting::getKey, AppSetting::getValue));
-        String configuredUrl = blankToEmpty(props.getCloudUrl());
-        String configuredModel = blankToEmpty(props.getCloudModel());
+        String configuredUrl = Text.stripToEmpty(props.getCloudUrl());
+        String configuredModel = Text.stripToEmpty(props.getCloudModel());
         return new ModelEndpoint(
-                readText(stored, CLOUD_URL, configuredUrl),
-                readText(stored, CLOUD_MODEL, configuredModel),
+                SettingsStore.readText(stored, CLOUD_URL, configuredUrl),
+                SettingsStore.readText(stored, CLOUD_MODEL, configuredModel),
                 configuredUrl,
                 configuredModel);
     }
@@ -402,12 +402,12 @@ public class ParserSettings {
     @Transactional
     public ModelEndpoint updateCloud(String url, String model) {
         if (url != null) {
-            putOrClear(CLOUD_URL,
+            repository.putOrClear(CLOUD_URL,
                     url.isBlank() ? "" : ModelEndpoint.requireCompletionsUrl(url),
-                    blankToEmpty(props.getCloudUrl()));
+                    Text.stripToEmpty(props.getCloudUrl()));
         }
         if (model != null) {
-            putOrClear(CLOUD_MODEL, model.strip(), blankToEmpty(props.getCloudModel()));
+            repository.putOrClear(CLOUD_MODEL, model.strip(), Text.stripToEmpty(props.getCloudModel()));
         }
         ModelEndpoint endpoint = cloudEndpoint();
         log.info("Parser cloud model: {}{}", endpoint.url(),
@@ -448,14 +448,14 @@ public class ParserSettings {
                         "The interval must be between 0 (off) and " + MAX_INTERVAL_MINUTES
                                 + " minutes.");
             }
-            put(SWEEP_INTERVAL_MINUTES, String.valueOf(intervalMinutes));
+            repository.put(SWEEP_INTERVAL_MINUTES, String.valueOf(intervalMinutes));
         }
         if (batchSize != null) {
             if (batchSize < 1 || batchSize > MAX_BATCH_SIZE) {
                 throw new IllegalArgumentException(
                         "A sweep must read between 1 and " + MAX_BATCH_SIZE + " messages.");
             }
-            put(SWEEP_BATCH_SIZE, String.valueOf(batchSize));
+            repository.put(SWEEP_BATCH_SIZE, String.valueOf(batchSize));
         }
         if (maxAgeDays != null) {
             if (maxAgeDays < 0 || maxAgeDays > MAX_AGE_DAYS_LIMIT) {
@@ -463,7 +463,7 @@ public class ParserSettings {
                         "The lookback must be between 0 (no limit) and " + MAX_AGE_DAYS_LIMIT
                                 + " days.");
             }
-            put(SWEEP_MAX_AGE_DAYS, String.valueOf(maxAgeDays));
+            repository.put(SWEEP_MAX_AGE_DAYS, String.valueOf(maxAgeDays));
         }
         Values values = values();
         log.info("Parser settings updated: every {} minutes, {} messages a sweep, "
@@ -479,61 +479,5 @@ public class ParserSettings {
         repository.deleteByKeyIn(
                 List.of(SWEEP_INTERVAL_MINUTES, SWEEP_BATCH_SIZE, SWEEP_MAX_AGE_DAYS));
         return values();
-    }
-
-    /**
-     * A value equal to the configured one is not stored.
-     *
-     * <p>The same rule an unedited feed prompt follows, and what keeps "customised" meaningful:
-     * typing the address that is already in force leaves the environment owning it, so a later
-     * change to {@code PARSER_URL} still reaches this instance.
-     */
-    private void putOrClear(String key, String value, String configured) {
-        if (value.isEmpty() || value.equals(configured)) {
-            repository.deleteByKeyIn(List.of(key));
-        } else {
-            put(key, value);
-        }
-    }
-
-    /** A malformed or out-of-range row is ignored with a warning, as {@link #readInt} does. */
-    private static int readBounded(Map<String, String> stored, String key, int fallback, int min, int max) {
-        int value = readInt(stored, key, fallback);
-        if (value < min || value > max) {
-            log.warn("Setting {} holds {}, outside {}..{}; using the default", key, value, min, max);
-            return fallback;
-        }
-        return value;
-    }
-
-    private static String readText(Map<String, String> stored, String key, String fallback) {
-        String raw = stored.get(key);
-        return raw == null || raw.isBlank() ? fallback : raw.strip();
-    }
-
-    private static String blankToEmpty(String s) {
-        return s == null ? "" : s.strip();
-    }
-
-    private void put(String key, String value) {
-        AppSetting s = repository.findById(key).orElseGet(() -> {
-            AppSetting fresh = new AppSetting();
-            fresh.setKey(key);
-            return fresh;
-        });
-        s.setValue(value);
-        repository.save(s);
-    }
-
-    /** A malformed row must not stop the sweep; fall back and say so, as the mail side does. */
-    private static int readInt(Map<String, String> stored, String key, int fallback) {
-        String raw = stored.get(key);
-        if (raw == null || raw.isBlank()) return fallback;
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
-            log.warn("Setting {} holds an unreadable value '{}', using the default", key, raw);
-            return fallback;
-        }
     }
 }

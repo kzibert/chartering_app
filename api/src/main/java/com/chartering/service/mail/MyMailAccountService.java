@@ -6,6 +6,7 @@ import com.chartering.dto.MailAccountResponse;
 import com.chartering.model.MailAccount;
 import com.chartering.repository.MailAccountRepository;
 import com.chartering.security.CredentialCipher;
+import com.chartering.service.Text;
 import com.chartering.tenancy.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,7 +69,7 @@ public class MyMailAccountService {
             account.setPasswordEnc(cipher.encrypt(req.getPassword()));
         }
         account.setEmailAddress(req.getEmailAddress().trim());
-        account.setDisplayName(blankToNull(req.getDisplayName()));
+        account.setDisplayName(Text.trimToNull(req.getDisplayName()));
         account.setImapHost(req.getImapHost().trim());
         account.setImapPort(req.getImapPort());
         account.setImapSsl(req.isImapSsl());
@@ -85,9 +86,5 @@ public class MyMailAccountService {
     @Transactional
     public void delete() {
         accounts.findByUserId(TenantContext.requireUser()).ifPresent(accounts::delete);
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 }

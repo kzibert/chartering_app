@@ -7,6 +7,7 @@ import com.chartering.model.ParsedEmail;
 import com.chartering.repository.MailMessageRepository;
 import com.chartering.repository.ParsedEmailRepository;
 import com.chartering.service.ParserSettings;
+import com.chartering.service.Text;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -170,7 +171,7 @@ public class EmailParseRunner {
             throw e;
         }
 
-        row.setModelName(truncate(completion.model(), 160));
+        row.setModelName(Text.truncate(completion.model(), 160));
         row.setDurationMs(completion.durationMs());
         row.setPromptChars(completion.promptChars());
         // Verbatim but for literal NUL bytes, which the column cannot hold either.
@@ -191,7 +192,7 @@ public class EmailParseRunner {
         }
 
         row.setStatus(ParseStatus.PARSED);
-        row.setEmailType(truncate(extraction.type(), 30));
+        row.setEmailType(Text.truncate(extraction.type(), 30));
         row.setError(null);
         // Saved first so the extraction has a row to hang review items off. Still one
         // transaction, so a failure below rolls this back with everything else.
@@ -262,7 +263,7 @@ public class EmailParseRunner {
         // Scrubbed, because the commonest cause of landing here is a value Postgres would
         // not take - and a message quoting it would fail to store for the same reason,
         // losing the only description of what went wrong.
-        row.setError(truncate(storable(error), 4000));
+        row.setError(Text.truncate(storable(error), 4000));
         parsedEmails.save(row);
     }
 
@@ -290,7 +291,7 @@ public class EmailParseRunner {
         row.setParsedAt(OffsetDateTime.now());
         String reason = storable(note);
         row.setError(reason == null || reason.isBlank()
-                ? "Ignored — not to be read." : "Ignored — " + truncate(reason, 3900));
+                ? "Ignored — not to be read." : "Ignored — " + Text.truncate(reason, 3900));
         parsedEmails.save(row);
     }
 
@@ -472,7 +473,7 @@ public class EmailParseRunner {
         String reason = storable(note);
         String error = reason == null || reason.isBlank()
                 ? "Left out of the queue — not to be read."
-                : "Left out of the queue — " + truncate(reason, 3900);
+                : "Left out of the queue — " + Text.truncate(reason, 3900);
 
         int created = 0;
         if (mailMessageIds != null) {
@@ -609,11 +610,6 @@ public class EmailParseRunner {
             return arr;
         }
         return node;
-    }
-
-    private static String truncate(String s, int max) {
-        if (s == null) return null;
-        return s.length() <= max ? s : s.substring(0, max);
     }
 
     /**

@@ -2,6 +2,7 @@ package com.chartering.service.mail;
 
 import com.chartering.config.BrevoProperties;
 import com.chartering.exception.MailSendFailedException;
+import com.chartering.service.Text;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.RequiredArgsConstructor;
@@ -74,7 +75,7 @@ public class BrevoReplySender {
         if (accounts.current().isEmpty()) {
             missing.add(BrevoAccounts.NO_KEY);
         }
-        if (!isSet(fromAddress)) {
+        if (!Text.hasText(fromAddress)) {
             missing.add("MAIL_USERNAME, or a From address (Settings, or MAIL_FROM)");
         }
         return missing;
@@ -105,7 +106,7 @@ public class BrevoReplySender {
     public String send(String fromAddress, String fromName, String to, List<String> cc,
                        String subject, String html, String text, String inReplyTo) {
         SendRequest body = new SendRequest(
-                new Contact(fromAddress, blankToNull(fromName)),
+                new Contact(fromAddress, Text.trimToNull(fromName)),
                 List.of(new Contact(to, null)),
                 cc == null || cc.isEmpty() ? null : cc.stream().map(a -> new Contact(a, null)).toList(),
                 subject,
@@ -151,7 +152,7 @@ public class BrevoReplySender {
      * the same reasoning the SMTP path applies.
      */
     private static Map<String, String> threadHeaders(String inReplyTo) {
-        if (!isSet(inReplyTo)) {
+        if (!Text.hasText(inReplyTo)) {
             return null;
         }
         Map<String, String> h = new LinkedHashMap<>();
@@ -194,14 +195,6 @@ public class BrevoReplySender {
                 .defaultHeader("api-key", accounts.current().map(BrevoAccounts.Brevo::apiKey).orElse(""))
                 .defaultHeader("accept", MediaType.APPLICATION_JSON_VALUE)
                 .build();
-    }
-
-    private static String blankToNull(String s) {
-        return isSet(s) ? s.trim() : null;
-    }
-
-    private static boolean isSet(String s) {
-        return s != null && !s.isBlank();
     }
 
     // ---------------------------------------------------------------- wire types

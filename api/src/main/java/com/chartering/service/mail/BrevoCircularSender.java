@@ -3,9 +3,10 @@ package com.chartering.service.mail;
 import com.chartering.config.BrevoProperties;
 import com.chartering.config.MailCampaignProperties;
 import com.chartering.dto.CampaignRecipientRequest;
-import com.chartering.exception.MailNotConfiguredException;
+import com.chartering.exception.NotConfiguredException;
 import com.chartering.service.MailTemplateService;
 import com.chartering.service.SettingsService.CirculationSettings;
+import com.chartering.service.Text;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.RequiredArgsConstructor;
@@ -69,7 +70,7 @@ public class BrevoCircularSender implements CircularSender {
         if (accounts.current().isEmpty()) {
             missing.add(BrevoAccounts.NO_KEY);
         }
-        if (!isSet(cfg.fromAddress())) {
+        if (!Text.hasText(cfg.fromAddress())) {
             missing.add("a From address: a Brevo sender or your own mailbox (Settings > My mailbox)");
         }
         return missing;
@@ -101,10 +102,6 @@ public class BrevoCircularSender implements CircularSender {
                 .build();
     }
 
-    private static boolean isSet(String s) {
-        return s != null && !s.isBlank();
-    }
-
     /** One run's Brevo client, frozen against the settings the campaign started with. */
     private final class BoundBrevo implements Bound {
 
@@ -132,8 +129,8 @@ public class BrevoCircularSender implements CircularSender {
          */
         @Override
         public void verify() {
-            if (!isSet(apiKey)) {
-                throw new MailNotConfiguredException(
+            if (!Text.hasText(apiKey)) {
+                throw new NotConfiguredException(
                         "No Brevo API key. Save yours on Settings > My mailbox.");
             }
             try {
@@ -141,18 +138,18 @@ public class BrevoCircularSender implements CircularSender {
                         .uri("/account")
                         .retrieve()
                         .onStatus(HttpStatusCode::isError, (req, res) -> {
-                            throw new MailNotConfiguredException(
+                            throw new NotConfiguredException(
                                     "Brevo refused the API key — " + describe(res));
                         })
                         .body(Account.class);
                 log.debug("Brevo preflight ok for {}", account == null ? "(unknown account)" : account.email());
-            } catch (MailNotConfiguredException e) {
+            } catch (NotConfiguredException e) {
                 throw e;
             } catch (ResourceAccessException e) {
-                throw new MailNotConfiguredException("Could not reach the Brevo API at %s — %s"
+                throw new NotConfiguredException("Could not reach the Brevo API at %s — %s"
                         .formatted(brevo.getBaseUrl(), CircularSendException.rootMessage(e)));
             } catch (RuntimeException e) {
-                throw new MailNotConfiguredException(
+                throw new NotConfiguredException(
                         "Brevo preflight failed — " + CircularSendException.rootMessage(e));
             }
         }
@@ -161,9 +158,9 @@ public class BrevoCircularSender implements CircularSender {
         public void send(CampaignRecipientRequest r, String subjectTemplate, String htmlTemplate) {
             String html = templates.renderHtml(htmlTemplate, r);
             SendRequest body = new SendRequest(
-                    new Contact(cfg.fromAddress(), blankToNull(cfg.fromName())),
-                    List.of(new Contact(r.getEmail().trim(), blankToNull(r.getPersonName()))),
-                    isSet(props.getReplyTo()) ? new Contact(props.getReplyTo().trim(), null) : null,
+                    new Contact(cfg.fromAddress(), Text.trimToNull(cfg.fromName())),
+                    List.of(new Contact(r.getEmail().trim(), Text.trimToNull(r.getPersonName()))),
+                    Text.hasText(props.getReplyTo()) ? new Contact(props.getReplyTo().trim(), null) : null,
                     templates.renderText(subjectTemplate, r),
                     html,
                     // The plain-text alternative is built here rather than left to Brevo:
@@ -200,7 +197,7 @@ public class BrevoCircularSender implements CircularSender {
          * what a recipient reaches for instead of the spam button.
          */
         private Map<String, String> headers() {
-            if (!isSet(props.getUnsubscribeMailto())) {
+            if (!Text.hasText(props.getUnsubscribeMailto())) {
                 return null;
             }
             Map<String, String> h = new LinkedHashMap<>();
@@ -274,10 +271,6 @@ public class BrevoCircularSender implements CircularSender {
             }
         }
         return body.length() > 300 ? body.substring(0, 300) + "..." : body;
-    }
-
-    private static String blankToNull(String s) {
-        return isSet(s) ? s.trim() : null;
     }
 
     // ---------------------------------------------------------------- wire types

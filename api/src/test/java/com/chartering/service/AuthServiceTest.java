@@ -4,7 +4,7 @@ import com.chartering.config.AuthProperties;
 import com.chartering.dto.ChangePasswordRequest;
 import com.chartering.dto.LoginRequest;
 import com.chartering.dto.LoginResponse;
-import com.chartering.exception.AuthNotConfiguredException;
+import com.chartering.exception.NotConfiguredException;
 import com.chartering.exception.AuthenticationFailedException;
 import com.chartering.model.AppUser;
 import com.chartering.model.Tenant;
@@ -139,7 +139,7 @@ class AuthServiceTest {
         when(users.count()).thenReturn(0L);
 
         assertThatThrownBy(() -> service().login(login("skipper", PASSWORD)))
-                .isInstanceOf(AuthNotConfiguredException.class);
+                .isInstanceOf(NotConfiguredException.class);
     }
 
     @Test

@@ -51,7 +51,7 @@ public interface CircularSender {
          * identical auth failures, and a provider that has now seen us fail to authenticate
          * repeatedly.
          *
-         * @throws com.chartering.exception.MailNotConfiguredException if the provider cannot be reached or refuses us
+         * @throws com.chartering.exception.NotConfiguredException if the provider cannot be reached or refuses us
          */
         void verify();
 

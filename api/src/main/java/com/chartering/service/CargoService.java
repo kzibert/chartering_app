@@ -187,30 +187,30 @@ public class CargoService {
         if (r.getStatus() != null && !r.getStatus().isBlank()) {
             c.setStatus(parseStatus(r.getStatus()));
         }
-        c.setStatusNote(blankToNull(r.getStatusNote()));
+        c.setStatusNote(Text.blankToNull(r.getStatusNote()));
         c.setStowageFactor(r.getStowageFactor());
 
         c.setQuantity(r.getQuantity());
         if (r.getQuantityUnit() != null && !r.getQuantityUnit().isBlank()) {
             c.setQuantityUnit(r.getQuantityUnit());
         }
-        c.setQuantityTolerance(blankToNull(r.getQuantityTolerance()));
+        c.setQuantityTolerance(Text.blankToNull(r.getQuantityTolerance()));
         applyQuantityRange(c, r);
 
         c.setLoadPort(r.getLoadPortId() == null ? null : portRepository.findById(r.getLoadPortId())
                 .orElseThrow(() -> new ResourceNotFoundException("Port", r.getLoadPortId())));
-        c.setLoadPortText(blankToNull(r.getLoadPortText()));
+        c.setLoadPortText(Text.blankToNull(r.getLoadPortText()));
         c.setLoadArea(area(r.getLoadAreaId()));
 
         c.setDischargePort(r.getDischargePortId() == null ? null
                 : portRepository.findById(r.getDischargePortId())
                         .orElseThrow(() -> new ResourceNotFoundException("Port", r.getDischargePortId())));
-        c.setDischargePortText(blankToNull(r.getDischargePortText()));
+        c.setDischargePortText(Text.blankToNull(r.getDischargePortText()));
         c.setDischargeArea(area(r.getDischargeAreaId()));
 
         c.setLaycanFrom(r.getLaycanFrom());
         c.setLaycanTo(r.getLaycanTo());
-        c.setLaycanText(blankToNull(r.getLaycanText()));
+        c.setLaycanText(Text.blankToNull(r.getLaycanText()));
 
         c.setMaxDraft(r.getMaxDraft());
         c.setMinDwt(r.getMinDwt());
@@ -221,11 +221,11 @@ public class CargoService {
         c.setRequiresImoFitted(r.getRequiresImoFitted());
         c.setMaxBallastDays(r.getMaxBallastDays());
 
-        c.setFreightIdea(blankToNull(r.getFreightIdea()));
-        c.setCommission(blankToNull(r.getCommission()));
-        c.setTerms(blankToNull(r.getTerms()));
-        c.setLoadRate(blankToNull(r.getLoadRate()));
-        c.setDischargeRate(blankToNull(r.getDischargeRate()));
+        c.setFreightIdea(Text.blankToNull(r.getFreightIdea()));
+        c.setCommission(Text.blankToNull(r.getCommission()));
+        c.setTerms(Text.blankToNull(r.getTerms()));
+        c.setLoadRate(Text.blankToNull(r.getLoadRate()));
+        c.setDischargeRate(Text.blankToNull(r.getDischargeRate()));
 
         c.setChartererCompany(r.getChartererCompanyId() == null ? null
                 : companyRepository.findById(r.getChartererCompanyId())
@@ -248,7 +248,7 @@ public class CargoService {
             c.setSourceKind(SourceKind.MAIL);
         }
         c.setReceivedAt(r.getReceivedAt());
-        c.setNotes(blankToNull(r.getNotes()));
+        c.setNotes(Text.blankToNull(r.getNotes()));
     }
 
     /**
@@ -284,9 +284,5 @@ public class CargoService {
             throw new IllegalArgumentException(
                     "status must be one of: " + Arrays.toString(CargoStatus.values()));
         }
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s;
     }
 }

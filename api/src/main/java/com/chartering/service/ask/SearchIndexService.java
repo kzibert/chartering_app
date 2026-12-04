@@ -3,22 +3,17 @@ package com.chartering.service.ask;
 import com.chartering.dto.AskIndexStatusResponse;
 import com.chartering.service.parser.EmbeddingClient;
 import com.chartering.service.parser.EmbeddingClient.EmbeddingUnavailableException;
-import com.chartering.tenancy.TenantContext;
+import com.chartering.tenancy.DeskRuns;
 import com.chartering.tenancy.TenantDirectory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Keeps the desk's own text indexed, so "Ask the desk" has something to search.
@@ -36,7 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p><b>Progress is per desk; the embedding server is one.</b> The worker is a single thread for the
  * installation, because the server is one CPU process and two runs would only split its time. A
- * second desk's run waits its turn. Each desk's counts and errors are its own.
+ * second desk's run waits its turn. Each desk's counts and errors are its own (see {@link DeskRuns}).
  *
  * <p><b>A run stops at the first unreachable server and keeps what it wrote.</b> Each source is
  * committed as it lands, so the next run starts from the first source that is still pending. The
@@ -70,24 +65,8 @@ public class SearchIndexService {
     private final SearchDocumentReader documents;
     private final TenantDirectory tenants;
 
-    /** Per desk: whether a run is going, and how far. */
-    private final Map<Long, Progress> progress = new ConcurrentHashMap<>();
-
-    /** One thread for the installation. See the class comment. */
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "ask-index");
-        t.setDaemon(true);
-        return t;
-    });
-
-    /** Mutable run state for one desk. Written by the worker, read by status polls. */
-    private static final class Progress {
-        final AtomicBoolean running = new AtomicBoolean(false);
-        volatile int done;
-        volatile int total;
-        volatile String lastError;
-        volatile OffsetDateTime lastFinishedAt;
-    }
+    /** Per-desk progress and the single worker thread. See the class comment and {@link DeskRuns}. */
+    private final DeskRuns runs = new DeskRuns("Ask the desk indexing", "ask-index");
 
     // ------------------------------------------------------------------ status
 
@@ -98,7 +77,7 @@ public class SearchIndexService {
     public AskIndexStatusResponse status() {
         feature.requireEnabled();
         String model = client.model();
-        Progress p = progressFor(TenantContext.require());
+        DeskRuns.Progress p = runs.current();
         long pending = 0;
         for (List<Long> ids : pendingAll(model).values()) {
             pending += ids.size();
@@ -107,11 +86,11 @@ public class SearchIndexService {
                 model,
                 store.indexedSources(model),
                 pending,
-                p.running.get(),
+                p.isRunning(),
                 p.done,
                 p.total,
                 p.lastError,
-                p.lastFinishedAt);
+                p.lastFinishedAt());
     }
 
     // ------------------------------------------------------------------ runs
@@ -123,25 +102,12 @@ public class SearchIndexService {
      */
     public boolean start() {
         feature.requireEnabled();
-        Progress p = progressFor(TenantContext.require());
-        if (!p.running.compareAndSet(false, true)) return false;
-        try {
-            // carry(): the worker has no request, and the run's writes must name the desk they are for.
-            worker.submit(TenantContext.carry(() -> execute(p)));
-        } catch (RuntimeException e) {
-            p.running.set(false);
-            throw e;
-        }
-        return true;
+        return runs.start(this::index);
     }
 
     /** The same run as {@link #start}, on the calling thread, for tests. */
     void runNow() {
-        Progress p = progressFor(TenantContext.require());
-        if (!p.running.compareAndSet(false, true)) {
-            throw new IllegalStateException("An index run is already going for this desk.");
-        }
-        execute(p);
+        runs.runNow(this::index);
     }
 
     /**
@@ -155,30 +121,13 @@ public class SearchIndexService {
     public void tick() {
         if (!feature.isEnabled()) return;
         tenants.forEachActive("Ask the desk indexing", tenant -> {
-            Progress p = progressFor(tenant);
-            if (p.running.get()) return;
+            if (runs.progressFor(tenant).isRunning()) return;
             store.pruneGone();
             if (hasPending(client.model())) start();
         });
     }
 
-    /** One run, for the calling thread. Never throws: a failure is recorded as lastError. */
-    private void execute(Progress p) {
-        try {
-            p.lastError = null;
-            p.done = 0;
-            p.total = 0;
-            index(p);
-        } catch (RuntimeException e) {
-            log.warn("Ask the desk indexing run failed", e);
-            p.lastError = e.getMessage() != null ? e.getMessage() : e.toString();
-        } finally {
-            p.lastFinishedAt = OffsetDateTime.now();
-            p.running.set(false);
-        }
-    }
-
-    private void index(Progress p) {
+    private void index(DeskRuns.Progress p) {
         String model = client.model();
         store.pruneGone();
         Map<SourceKind, List<Long>> pending = pendingAll(model);
@@ -205,7 +154,7 @@ public class SearchIndexService {
      * Embeds and writes one batch of sources. Returns false when the embedding server did not answer,
      * which ends the run; what was written before it stays.
      */
-    private boolean indexBatch(Progress p, SourceKind kind, String model, List<Long> batch) {
+    private boolean indexBatch(DeskRuns.Progress p, SourceKind kind, String model, List<Long> batch) {
         List<SearchDocument> docs = documents.load(kind, batch);
         List<List<String>> perDoc = new ArrayList<>(docs.size());
         List<String> texts = new ArrayList<>();
@@ -263,7 +212,4 @@ public class SearchIndexService {
         return false;
     }
 
-    private Progress progressFor(Long tenantId) {
-        return progress.computeIfAbsent(tenantId, k -> new Progress());
-    }
 }

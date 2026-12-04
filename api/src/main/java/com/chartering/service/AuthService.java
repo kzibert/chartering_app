@@ -5,7 +5,7 @@ import com.chartering.dto.ChangePasswordRequest;
 import com.chartering.dto.LoginRequest;
 import com.chartering.dto.LoginResponse;
 import com.chartering.dto.SessionResponse;
-import com.chartering.exception.AuthNotConfiguredException;
+import com.chartering.exception.NotConfiguredException;
 import com.chartering.exception.AuthenticationFailedException;
 import com.chartering.model.AppUser;
 import com.chartering.model.TenantStatus;
@@ -67,7 +67,7 @@ public class AuthService {
     @Transactional(noRollbackFor = AuthenticationFailedException.class)
     public LoginResponse login(LoginRequest request) {
         if (users.count() == 0) {
-            throw new AuthNotConfiguredException(
+            throw new NotConfiguredException(
                     "No account exists yet. Set AUTH_PASSWORD (or AUTH_PASSWORD_HASH) and restart "
                             + "to create the first one.");
         }

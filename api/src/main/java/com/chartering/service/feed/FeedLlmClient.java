@@ -4,6 +4,7 @@ import com.chartering.config.ParserProperties;
 import com.chartering.service.ModelEndpoint;
 import com.chartering.service.ParserSettings;
 import com.chartering.service.SpringAiClients;
+import com.chartering.service.Text;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -300,7 +301,7 @@ public class FeedLlmClient implements TokenCounter {
         RestClientResponseException answered = findCause(e, RestClientResponseException.class);
         if (answered != null) {
             return new ModelUnavailableException("The model answered HTTP " + answered.getStatusCode().value()
-                    + ": " + abbreviate(answered.getResponseBodyAsString()), e);
+                    + ": " + Text.abbreviate(answered.getResponseBodyAsString()), e);
         }
         // A refused connection or a timed-out read. Spring AI wraps a read timeout in a plain
         // RestClientException rather than ResourceAccessException, so the socket types are checked too.
@@ -340,11 +341,5 @@ public class FeedLlmClient implements TokenCounter {
      */
     private String base() {
         return settings.endpoint().base();
-    }
-
-    private static String abbreviate(String s) {
-        if (s == null) return "";
-        String flat = s.replaceAll("\\s+", " ").strip();
-        return flat.length() <= 300 ? flat : flat.substring(0, 300) + "…";
     }
 }

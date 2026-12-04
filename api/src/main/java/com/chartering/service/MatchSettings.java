@@ -153,12 +153,12 @@ public class MatchSettings {
                 .stream()
                 .collect(Collectors.toMap(AppSetting::getKey, AppSetting::getValue));
         return new Values(
-                readDouble(stored, BALLAST_SPEED_KNOTS, DEFAULT_BALLAST_SPEED),
-                readInt(stored, PORT_ALLOWANCE_HOURS, DEFAULT_PORT_ALLOWANCE_HOURS),
-                readInt(stored, MIN_UTILISATION, DEFAULT_MIN_UTILISATION),
-                readInt(stored, IDEAL_UTILISATION, DEFAULT_IDEAL_UTILISATION),
-                readInt(stored, IDEAL_BALLAST_DAYS, DEFAULT_IDEAL_BALLAST_DAYS),
-                readInt(stored, MAX_BALLAST_DAYS, DEFAULT_MAX_BALLAST_DAYS));
+                SettingsStore.readDouble(stored, BALLAST_SPEED_KNOTS, DEFAULT_BALLAST_SPEED),
+                SettingsStore.readInt(stored, PORT_ALLOWANCE_HOURS, DEFAULT_PORT_ALLOWANCE_HOURS),
+                SettingsStore.readInt(stored, MIN_UTILISATION, DEFAULT_MIN_UTILISATION),
+                SettingsStore.readInt(stored, IDEAL_UTILISATION, DEFAULT_IDEAL_UTILISATION),
+                SettingsStore.readInt(stored, IDEAL_BALLAST_DAYS, DEFAULT_IDEAL_BALLAST_DAYS),
+                SettingsStore.readInt(stored, MAX_BALLAST_DAYS, DEFAULT_MAX_BALLAST_DAYS));
     }
 
     public static Values defaults() {
@@ -177,7 +177,7 @@ public class MatchSettings {
                         "A ballast speed must be between " + (int) MIN_SPEED + " and "
                                 + (int) MAX_SPEED + " knots.");
             }
-            put(BALLAST_SPEED_KNOTS, String.valueOf(ballastSpeedKnots));
+            repository.put(BALLAST_SPEED_KNOTS, String.valueOf(ballastSpeedKnots));
         }
         if (portAllowanceHours != null) {
             if (portAllowanceHours < 0 || portAllowanceHours > MAX_ALLOWANCE_HOURS) {
@@ -185,7 +185,7 @@ public class MatchSettings {
                         "The port allowance must be between 0 and " + MAX_ALLOWANCE_HOURS
                                 + " hours.");
             }
-            put(PORT_ALLOWANCE_HOURS, String.valueOf(portAllowanceHours));
+            repository.put(PORT_ALLOWANCE_HOURS, String.valueOf(portAllowanceHours));
         }
 
         // Validated against each other and against what is already stored, rather than each
@@ -203,8 +203,8 @@ public class MatchSettings {
                         "The floor cannot be above the ideal - a ship would be ruled out for "
                                 + "filling less of herself than the figure that scores full marks.");
             }
-            if (minUtilisation != null) put(MIN_UTILISATION, String.valueOf(minUtilisation));
-            if (idealUtilisation != null) put(IDEAL_UTILISATION, String.valueOf(idealUtilisation));
+            if (minUtilisation != null) repository.put(MIN_UTILISATION, String.valueOf(minUtilisation));
+            if (idealUtilisation != null) repository.put(IDEAL_UTILISATION, String.valueOf(idealUtilisation));
         }
 
         // The ballast pair the same way round, and against what is stored for the same
@@ -223,8 +223,8 @@ public class MatchSettings {
                         "The ideal ballast cannot be longer than the limit - a ship would be "
                                 + "ruled out for a leg shorter than the one that scores full marks.");
             }
-            if (idealBallastDays != null) put(IDEAL_BALLAST_DAYS, String.valueOf(idealBallastDays));
-            if (maxBallastDays != null) put(MAX_BALLAST_DAYS, String.valueOf(maxBallastDays));
+            if (idealBallastDays != null) repository.put(IDEAL_BALLAST_DAYS, String.valueOf(idealBallastDays));
+            if (maxBallastDays != null) repository.put(MAX_BALLAST_DAYS, String.valueOf(maxBallastDays));
         }
 
         Values values = values();
@@ -241,38 +241,5 @@ public class MatchSettings {
         repository.deleteByKeyIn(List.of(BALLAST_SPEED_KNOTS, PORT_ALLOWANCE_HOURS,
                 MIN_UTILISATION, IDEAL_UTILISATION, IDEAL_BALLAST_DAYS, MAX_BALLAST_DAYS));
         return values();
-    }
-
-    private void put(String key, String value) {
-        AppSetting s = repository.findById(key).orElseGet(() -> {
-            AppSetting fresh = new AppSetting();
-            fresh.setKey(key);
-            return fresh;
-        });
-        s.setValue(value);
-        repository.save(s);
-    }
-
-    /** A malformed row must not stop matching; fall back and say so, as the other two do. */
-    private static int readInt(Map<String, String> stored, String key, int fallback) {
-        String raw = stored.get(key);
-        if (raw == null || raw.isBlank()) return fallback;
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
-            log.warn("Setting {} holds an unreadable value '{}', using the default", key, raw);
-            return fallback;
-        }
-    }
-
-    private static double readDouble(Map<String, String> stored, String key, double fallback) {
-        String raw = stored.get(key);
-        if (raw == null || raw.isBlank()) return fallback;
-        try {
-            return Double.parseDouble(raw.trim());
-        } catch (NumberFormatException e) {
-            log.warn("Setting {} holds an unreadable value '{}', using the default", key, raw);
-            return fallback;
-        }
     }
 }

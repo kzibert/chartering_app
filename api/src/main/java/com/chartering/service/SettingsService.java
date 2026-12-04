@@ -23,7 +23,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -179,10 +178,10 @@ public class SettingsService {
         return new CirculationSettings(
                 provider,
                 id.fromAddress(), id.fromName(), id.smtpHost(), id.smtpPort(),
-                parse(stored, pacingKey(provider, MIN_DELAY_MS), defaults.minDelayMs(), Long::parseLong),
-                parse(stored, pacingKey(provider, MAX_DELAY_MS), defaults.maxDelayMs(), Long::parseLong),
-                parse(stored, pacingKey(provider, MAX_RECIPIENTS), defaults.maxRecipientsPerCampaign(), Integer::parseInt),
-                parse(stored, pacingKey(provider, BATCH_PAUSE_MS), defaults.batchPauseMs(), Long::parseLong));
+                SettingsStore.read(stored, pacingKey(provider, MIN_DELAY_MS), defaults.minDelayMs(), Long::parseLong),
+                SettingsStore.read(stored, pacingKey(provider, MAX_DELAY_MS), defaults.maxDelayMs(), Long::parseLong),
+                SettingsStore.read(stored, pacingKey(provider, MAX_RECIPIENTS), defaults.maxRecipientsPerCampaign(), Integer::parseInt),
+                SettingsStore.read(stored, pacingKey(provider, BATCH_PAUSE_MS), defaults.batchPauseMs(), Long::parseLong));
     }
 
     /** What the settings screen offers as "reset to", for whichever provider is in force. */
@@ -229,7 +228,7 @@ public class SettingsService {
                     stored.getOrDefault(FROM_ADDRESS, props.getFromAddress()),
                     stored.getOrDefault(FROM_NAME, props.getFromName()),
                     stored.getOrDefault(SMTP_HOST, defaultHost),
-                    parse(stored, SMTP_PORT, defaultPort, Integer::parseInt));
+                    SettingsStore.read(stored, SMTP_PORT, defaultPort, Integer::parseInt));
         } else if (mailbox.isPresent()) {
             MailAccounts.Mailbox m = mailbox.get();
             base = new Identity(IdentitySource.MAILBOX, m.address(),
@@ -309,7 +308,7 @@ public class SettingsService {
         if (clean.isEmpty()) {
             repository.deleteByKeyIn(List.of(AppSetting.OWN_ADDRESSES));
         } else {
-            put(AppSetting.OWN_ADDRESSES, String.join(",", clean));
+            repository.put(AppSetting.OWN_ADDRESSES, String.join(",", clean));
         }
         log.info("Own email addresses set to {}", clean);
         return ownAddresses();
@@ -336,7 +335,7 @@ public class SettingsService {
         if (trimmed.isBlank()) {
             throw new IllegalArgumentException("A message is required.");
         }
-        put(WHATSAPP_MESSAGE, trimmed);
+        repository.put(WHATSAPP_MESSAGE, trimmed);
         log.info("WhatsApp greeting updated to \"{}\"", trimmed);
         return whatsappMessage();
     }
@@ -369,7 +368,7 @@ public class SettingsService {
             throw new IllegalArgumentException("This deployment cannot open SMTP connections "
                     + "(SMTP_BLOCKED), so circulars go out through Brevo here.");
         }
-        put(PROVIDER, provider.name());
+        repository.put(PROVIDER, provider.name());
         log.info("Circulars will now be sent via {}", provider.label());
         return circulation();
     }
@@ -386,15 +385,15 @@ public class SettingsService {
         validate(req, server);
         CircularProvider provider = provider();
         if (server) {
-            put(FROM_ADDRESS, req.getFromAddress().trim());
-            put(FROM_NAME, req.getFromName() == null ? "" : req.getFromName().trim());
-            put(SMTP_HOST, req.getSmtpHost().trim());
-            put(SMTP_PORT, String.valueOf(req.getSmtpPort()));
+            repository.put(FROM_ADDRESS, req.getFromAddress().trim());
+            repository.put(FROM_NAME, req.getFromName() == null ? "" : req.getFromName().trim());
+            repository.put(SMTP_HOST, req.getSmtpHost().trim());
+            repository.put(SMTP_PORT, String.valueOf(req.getSmtpPort()));
         }
-        put(pacingKey(provider, MIN_DELAY_MS), String.valueOf(req.getMinDelayMs()));
-        put(pacingKey(provider, MAX_DELAY_MS), String.valueOf(req.getMaxDelayMs()));
-        put(pacingKey(provider, MAX_RECIPIENTS), String.valueOf(req.getMaxRecipientsPerCampaign()));
-        put(pacingKey(provider, BATCH_PAUSE_MS), String.valueOf(req.getBatchPauseMs()));
+        repository.put(pacingKey(provider, MIN_DELAY_MS), String.valueOf(req.getMinDelayMs()));
+        repository.put(pacingKey(provider, MAX_DELAY_MS), String.valueOf(req.getMaxDelayMs()));
+        repository.put(pacingKey(provider, MAX_RECIPIENTS), String.valueOf(req.getMaxRecipientsPerCampaign()));
+        repository.put(pacingKey(provider, BATCH_PAUSE_MS), String.valueOf(req.getBatchPauseMs()));
         log.info("Circulation settings updated ({}): from {} <{}> via {}:{} pacing {}-{}ms cap {} pause {}ms",
                 provider.name(), req.getFromName(), req.getFromAddress(), req.getSmtpHost(),
                 req.getSmtpPort(), req.getMinDelayMs(), req.getMaxDelayMs(),
@@ -421,16 +420,6 @@ public class SettingsService {
     }
 
     // ---------------------------------------------------------------- internals
-
-    private void put(String key, String value) {
-        AppSetting s = repository.findById(key).orElseGet(() -> {
-            AppSetting fresh = new AppSetting();
-            fresh.setKey(key);
-            return fresh;
-        });
-        s.setValue(value);
-        repository.save(s);
-    }
 
     /**
      * Validated here rather than only by bean validation, because the interesting rule is
@@ -476,21 +465,6 @@ public class SettingsService {
         }
         if (req.getSmtpPort() < 1 || req.getSmtpPort() > 65535) {
             throw new IllegalArgumentException("SMTP port must be between 1 and 65535.");
-        }
-    }
-
-    private static <T> T parse(Map<String, String> stored, String key, T fallback,
-                               Function<String, T> parser) {
-        String raw = stored.get(key);
-        if (raw == null || raw.isBlank()) {
-            return fallback;
-        }
-        try {
-            return parser.apply(raw.trim());
-        } catch (RuntimeException e) {
-            // A malformed row must not take sending down with it — fall back and say so.
-            log.warn("Setting {} holds an unreadable value '{}', using the default", key, raw);
-            return fallback;
         }
     }
 

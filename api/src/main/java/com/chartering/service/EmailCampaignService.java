@@ -6,7 +6,7 @@ import com.chartering.dto.CampaignRecipientRequest;
 import com.chartering.dto.CampaignRequest;
 import com.chartering.dto.CampaignStatusResponse;
 import com.chartering.dto.CirculationRunResponse;
-import com.chartering.exception.MailNotConfiguredException;
+import com.chartering.exception.NotConfiguredException;
 import com.chartering.model.CirculationRunRecipient;
 import com.chartering.repository.ContactRepository;
 import com.chartering.service.mail.CircularProvider;
@@ -595,7 +595,7 @@ public class EmailCampaignService {
                 cfg.maxDelayMs(),
                 cfg.maxRecipientsPerCampaign(),
                 cfg.batchPauseMs(),
-                isSet(props.getUnsubscribeMailto()));
+                Text.hasText(props.getUnsubscribeMailto()));
     }
 
     // ---------------------------------------------------------------- the run
@@ -959,12 +959,12 @@ public class EmailCampaignService {
 
     private void requireConfigured() {
         if (!props.isEnabled()) {
-            throw new MailNotConfiguredException(
+            throw new NotConfiguredException(
                     "Sending is disabled. Set MAIL_ENABLED=true once the credentials are in place.");
         }
         List<String> missing = missingSettings(settings.circulation());
         if (!missing.isEmpty()) {
-            throw new MailNotConfiguredException("Mail is not fully configured — missing: "
+            throw new NotConfiguredException("Mail is not fully configured — missing: "
                     + String.join(", ", missing));
         }
     }
@@ -984,7 +984,7 @@ public class EmailCampaignService {
     private CircularSender senderFor(CircularProvider provider) {
         CircularSender sender = senders.get(provider);
         if (sender == null) {
-            throw new MailNotConfiguredException(
+            throw new NotConfiguredException(
                     "No sender is configured for " + provider.label() + ".");
         }
         return sender;
@@ -1052,10 +1052,6 @@ public class EmailCampaignService {
         String who = r.getPersonName() != null && !r.getPersonName().isBlank() ? r.getPersonName() : "-";
         String co = r.getCompanyName() != null && !r.getCompanyName().isBlank() ? r.getCompanyName() : "-";
         return "%s / %s".formatted(who, co);
-    }
-
-    private static boolean isSet(String s) {
-        return s != null && !s.isBlank();
     }
 
     /**
