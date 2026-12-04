@@ -75,3 +75,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.iml
+
+# Python bytecode, and the compile cache unsloth writes into whatever directory
+# it was started from. Both are regenerated on the next run.
+__pycache__/
+unsloth_compiled_cache/
