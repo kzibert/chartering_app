@@ -6,10 +6,8 @@ import com.chartering.dto.CirculationListEntryResponse;
 import com.chartering.dto.CirculationListRequest;
 import com.chartering.dto.CirculationListResponse;
 import com.chartering.exception.ResourceNotFoundException;
-import com.chartering.mapper.DtoMapper;
 import com.chartering.model.CirculationList;
 import com.chartering.model.CirculationListEntry;
-import com.chartering.model.Contact;
 import com.chartering.repository.CirculationListRepository;
 import com.chartering.repository.ContactRepository;
 import com.chartering.tenancy.TenantContext;
@@ -192,12 +190,6 @@ public class CirculationListService {
         return new AddEntriesResponse(added, skipped, invalid, List.copyOf(unusable));
     }
 
-    /** Add contacts straight from a selection, without the caller shaping them into DTOs. */
-    @Transactional
-    public AddEntriesResponse addContacts(Long listId, List<Contact> contacts) {
-        return addEntries(listId, contacts.stream().map(CirculationListService::toEntryRequest).toList());
-    }
-
     /**
      * Whether an address can be sent to. Checked against the request DTO's own constraints
      * so that a row this method lets onto a list is one the campaign's identical
@@ -324,26 +316,6 @@ public class CirculationListService {
         e.setCompanyId(src.getCompanyId());
         e.setCompanyName(src.getCompanyName());
         return e;
-    }
-
-    /**
-     * One collected address as a list entry.
-     *
-     * <p>The greeting comes from {@link DtoMapper#effectiveGreeting}, so an address carrying
-     * its own wins over the person's — and a company-wide address with none stays blank and
-     * is merged as the general "Sirs". The entry is a snapshot either way: editing the
-     * contact afterwards does not rewrite a list already prepared.
-     */
-    private static CirculationListEntryRequest toEntryRequest(Contact c) {
-        return new CirculationListEntryRequest(
-                c.getContactValue(),
-                c.getId(),
-                c.getPerson() != null ? c.getPerson().getId() : null,
-                c.getPerson() != null ? c.getPerson().getFullName() : null,
-                DtoMapper.effectiveGreeting(c),
-                c.getPerson() != null ? c.getPerson().getTitle() : null,
-                c.getCompany() != null ? c.getCompany().getId() : null,
-                c.getCompany() != null ? c.getCompany().getName() : null);
     }
 
     private static String normalise(String email) {

@@ -14,10 +14,6 @@ public interface EmailFooterRepository extends JpaRepository<EmailFooter, Long> 
 
     Optional<EmailFooter> findByNameIgnoreCase(String name);
 
-    Optional<EmailFooter> findByDefaultFooterIsTrue();
-
-    Optional<EmailFooter> findByReplyDefaultIsTrue();
-
     /**
      * Demote every other footer. Must be called <em>before</em> the new default is flushed:
      * the partial unique index rejects two rows carrying the flag even momentarily, so

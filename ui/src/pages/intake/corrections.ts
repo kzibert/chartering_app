@@ -33,7 +33,7 @@ function rawFigure(field: string, reading?: Record<string, unknown>): number | u
  * The leading number token, not every digit in the string: the unit these rows print is `m3`,
  * whose own 3 would otherwise be read as part of the figure and turn 8,240 into 82,403.
  */
-export function figureIn(text?: string): number | undefined {
+function figureIn(text?: string): number | undefined {
   if (!text) return undefined;
   const match = String(text).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
   if (!match) return undefined;

@@ -105,9 +105,6 @@ public interface VesselRepository
                              @Param("namePrefix") String namePrefix,
                              Pageable pageable);
 
-    @Query("select distinct v.vesselType from Vessel v where v.vesselType is not null order by v.vesselType")
-    List<String> findDistinctVesselTypes();
-
     @Query("select distinct v.flag from Vessel v where v.flag is not null order by v.flag")
     List<String> findDistinctFlags();
 }

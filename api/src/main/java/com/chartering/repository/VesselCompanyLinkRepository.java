@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
-import java.util.Optional;
 
 public interface VesselCompanyLinkRepository extends JpaRepository<VesselCompanyLink, Long> {
 
@@ -26,8 +25,6 @@ public interface VesselCompanyLinkRepository extends JpaRepository<VesselCompany
             order by v.name
             """)
     List<VesselCompanyLink> findByCompanyId(@Param("companyId") Long companyId);
-
-    Optional<VesselCompanyLink> findByVesselIdAndCompanyId(Long vesselId, Long companyId);
 
     /** Every (vessel id, company id) pair linked, for a page of vessels at once. */
     @Query("select l.vessel.id, l.company.id from VesselCompanyLink l where l.vessel.id in :vesselIds")

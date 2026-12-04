@@ -12,7 +12,7 @@ export const POSITION_STATUS_META: Record<PositionStatus, { label: string; color
   EXPIRED: { label: 'Expired', color: 'default', hint: 'The open dates passed with nothing said since' },
 };
 
-export const POSITION_STATUSES = Object.keys(POSITION_STATUS_META) as PositionStatus[];
+const POSITION_STATUSES = Object.keys(POSITION_STATUS_META) as PositionStatus[];
 
 export const POSITION_STATUS_OPTIONS = POSITION_STATUSES.map((value) => ({
   value,
@@ -27,7 +27,7 @@ export const POSITION_STATUS_OPTIONS = POSITION_STATUSES.map((value) => ({
  * the API's size filter does, and this exists so the number on screen is the one that was
  * filtered on rather than a different one.
  */
-export function fleetSize(v: VesselResponse): { value?: number; label: string } {
+function fleetSize(v: VesselResponse): { value?: number; label: string } {
   if (v.deadweightCargoCapacity) return { value: v.deadweightCargoCapacity, label: 'dwcc' };
   if (v.deadweightTonnage) return { value: v.deadweightTonnage, label: 'dwt' };
   return { label: '—' };

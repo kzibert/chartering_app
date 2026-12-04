@@ -24,7 +24,7 @@ export const analysisKeys = {
   sample: (id: number) => [...KEY, 'sample', id] as const,
 };
 
-export function useAnalysisInvalidator() {
+function useAnalysisInvalidator() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: KEY });
 }

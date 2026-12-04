@@ -226,10 +226,6 @@ public class BrevoStatsService {
             return new BrevoUsage(false, null, null, null, null, null);
         }
 
-        /** True when there are real numbers to show, as opposed to a reason there are none. */
-        public boolean hasFigures() {
-            return configured && sent != null;
-        }
     }
 
     // ---------------------------------------------------------------- wire types

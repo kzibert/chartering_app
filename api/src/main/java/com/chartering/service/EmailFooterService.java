@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -27,17 +26,6 @@ public class EmailFooterService {
     @Transactional(readOnly = true)
     public EmailFooterResponse get(Long id) {
         return toResponse(find(id));
-    }
-
-    @Transactional(readOnly = true)
-    public Optional<EmailFooter> findDefault() {
-        return repository.findByDefaultFooterIsTrue();
-    }
-
-    /** The footer a reply starts with, which is allowed to be a different one. */
-    @Transactional(readOnly = true)
-    public Optional<EmailFooter> findReplyDefault() {
-        return repository.findByReplyDefaultIsTrue();
     }
 
     @Transactional

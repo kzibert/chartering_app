@@ -71,11 +71,6 @@ public class ParserProperties {
      */
     private int cloudMaxTokens = 4_096;
 
-    /** Whether either route is part of this deployment. */
-    public boolean isAnyEnabled() {
-        return enabled || cloudEnabled;
-    }
-
 
     /**
      * The chat-completions endpoint.

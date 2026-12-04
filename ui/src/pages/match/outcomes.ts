@@ -43,7 +43,7 @@ export const OUTCOME_META: Record<
   },
 };
 
-export const OUTCOMES = Object.keys(OUTCOME_META) as MatchOutcome[];
+const OUTCOMES = Object.keys(OUTCOME_META) as MatchOutcome[];
 
 export const OUTCOME_OPTIONS = OUTCOMES.map((value) => ({
   value,

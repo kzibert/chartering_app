@@ -483,11 +483,6 @@ public final class VesselFieldDiff {
         return value.toString().trim();
     }
 
-    /** Whether a field is a hold capacity — the one kind whose unit is worth arguing about. */
-    public static boolean isCapacity(String field) {
-        return "grainCapacityM3".equals(field) || "baleCapacityM3".equals(field);
-    }
-
     // --------------------------------------------------------------- internals
 
     private static Spec specOf(String field) {

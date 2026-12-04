@@ -52,10 +52,6 @@ onOwnerChange(() => {
   emit();
 });
 
-export function getParserRoute(): ParserRoute {
-  return route;
-}
-
 /** Whether Intake requests from this browser read with the cloud: chosen, and a key held. */
 export function readsWithCloud(r: ParserRoute = route): boolean {
   return r.provider === 'CLOUD' && !!r.apiKey;

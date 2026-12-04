@@ -59,7 +59,7 @@ interface ComposerApi {
 const Ctx = createContext<ComposerApi | null>(null);
 
 /** "Re: x" once, however many times a thread has been round. */
-export function replySubject(subject?: string): string {
+function replySubject(subject?: string): string {
   const s = (subject ?? '').trim();
   if (!s) return 'Re:';
   return /^re\s*:/i.test(s) ? s : `Re: ${s}`;
