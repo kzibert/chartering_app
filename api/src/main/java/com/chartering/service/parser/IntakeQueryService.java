@@ -85,6 +85,7 @@ public class IntakeQueryService {
     private final IntakeItemSourceRepository itemSources;
     private final DtoMapper mapper;
     private final ObjectMapper json;
+    private final IntakeItems itemStore;
 
     // ------------------------------------------------------------------ status
 
@@ -507,7 +508,7 @@ public class IntakeQueryService {
             // Asked of the service, which is also what an accept answers against: two copies of
             // "which rows is this item still asking about" would agree until one was edited.
             obj.set("diffs", json.valueToTree(dropSettled
-                    ? intake.shown(item, vessel, stored)
+                    ? itemStore.shown(item, vessel, stored)
                     : VesselFieldDiff.preview(vessel, stored.vessel()).conflicts()));
         } catch (Exception e) {
             log.warn("Intake item {}: could not recompare with the record: {}", item.getId(), e.getMessage());

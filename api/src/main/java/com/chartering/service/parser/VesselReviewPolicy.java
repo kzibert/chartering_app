@@ -28,7 +28,7 @@ import java.util.Set;
  * the item and the item waits on the Intake tab's "Minor updates" sub-tab when all of its rows
  * are minor, so a judgement this class gets wrong costs a click to find rather than a figure
  * nobody ever sees. The only thing dropped outright is what the same firm has already been
- * answered about, which {@code IntakeService#withoutSettled} does before this is asked.
+ * answered about, which {@code IntakeItems#withoutSettled} does before this is asked.
  *
  * <p>The rules, in the order they are asked:
  *

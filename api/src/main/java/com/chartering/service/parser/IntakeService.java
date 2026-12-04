@@ -8,7 +8,6 @@ import com.chartering.service.Text;
 import com.chartering.service.VesselService;
 import com.chartering.service.lookup.VesselLookupService;
 import com.chartering.tenancy.TenantContext;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -81,10 +80,10 @@ public class IntakeService {
     private final com.chartering.service.SettingsService settingsService;
     private final VesselLookupService lookups;
     private final VesselService vesselService;
-    private final ObjectMapper json;
     private final CompanyDirectoryVersion directory;
     private final IntakeArrivals arrivals;
     private final IntakeRecords records;
+    private final IntakeItems itemStore;
 
     /**
      * The directory version each desk's board posts were last read at. In memory on purpose: a
@@ -330,73 +329,15 @@ public class IntakeService {
         // the item is raised rather than when it is opened, so the queue's count is the number
         // of questions actually waiting.
         List<Long> askedBy = Collections.singletonList(reporter);
-        VesselFieldDiff.Result asking = withoutSettled(vessel, v, diff, askedBy);
+        VesselFieldDiff.Result asking = itemStore.withoutSettled(vessel, v, diff, askedBy);
         int raised = 0;
         if (asking.hasConflicts()) {
             VesselFieldDiff.Result weighed = new VesselFieldDiff.Result(
-                    weigh(vessel, v, asking.conflicts(), askedBy), asking.filled());
+                    itemStore.weigh(vessel, v, asking.conflicts(), askedBy), asking.filled());
             if (raiseVesselFields(parsed, arrival, vessel, match.how(), v, weighed)) raised = 1;
         }
         boolean applied = records.recordPosition(vessel, v, arrival);
         return new VesselOutcome(applied, raised);
-    }
-
-    /**
-     * The same disagreements, less the ones this firm has already been told about.
-     *
-     * <p><b>The repeat this exists to stop.</b> A broker re-sends his position list every
-     * morning. Where his reading of a hull differs from the record the reviewer answers it —
-     * and the next morning the identical email raises the identical question, because the
-     * answer was written on the item and the item was closed. ANGORA asked about JELENA's bale
-     * four days running; nothing recorded that this value, from this firm, about this field,
-     * had been looked at and turned down.
-     *
-     * <p>Scoped to the correspondent, which is the judgement in it: that one broker is wrong
-     * about her bale says nothing about the next one, and a second firm reporting the same
-     * figure is a second opinion nobody here has weighed. Compared through
-     * {@link VesselFieldDiff#reportsValue} rather than as text, so a figure the same broker
-     * rounds differently on Wednesday is still the one settled on Tuesday.
-     *
-     * @param askedBy the firms the rows would be attributed to; a null among them is the
-     *                sender the sync could not place, which is a value here and not a wildcard
-     */
-    VesselFieldDiff.Result withoutSettled(Vessel vessel, Extraction.ExtractedVessel reading,
-                                          VesselFieldDiff.Result diff, Collection<Long> askedBy) {
-        if (!diff.hasConflicts() || vessel.getId() == null) return diff;
-        List<IntakeFieldDecision> settled = decisions.forVessel(vessel.getId());
-        if (settled.isEmpty()) return diff;
-
-        List<FieldDiff> asking = new ArrayList<>();
-        for (FieldDiff row : diff.conflicts()) {
-            if (!isSettled(settled, vessel, reading, row.field(), askedBy)) asking.add(row);
-        }
-        return new VesselFieldDiff.Result(List.copyOf(asking), diff.filled());
-    }
-
-    private static boolean isSettled(List<IntakeFieldDecision> settled, Vessel vessel,
-                                     Extraction.ExtractedVessel reading, String field,
-                                     Collection<Long> askedBy) {
-        for (IntakeFieldDecision d : settled) {
-            if (!d.getField().equals(field)) continue;
-            Long who = d.getReportedByCompany() == null ? null : d.getReportedByCompany().getId();
-            if (!askedBy.contains(who)) continue;
-            if (VesselFieldDiff.reportsValue(vessel, reading, field, d.getValueText())) return true;
-        }
-        return false;
-    }
-
-    /**
-     * The rows, weighed against what the desk has decided and what the market has said — see
-     * {@link VesselReviewPolicy}. Nothing is dropped here; a row comes back asked or minor.
-     */
-    List<FieldDiff> weigh(Vessel vessel, Extraction.ExtractedVessel reading, List<FieldDiff> rows,
-                          Collection<Long> senders) {
-        if (rows.isEmpty() || vessel.getId() == null) return rows;
-        Map<String, String> incoming = VesselFieldDiff.reportedValues(vessel, reading);
-        Map<String, String> record = new java.util.HashMap<>();
-        for (FieldDiff row : rows) record.put(row.field(), VesselFieldDiff.currentValue(vessel, row.field()));
-        return VesselReviewPolicy.weigh(rows, senders, decisions.forVessel(vessel.getId()),
-                fieldReports.forVessel(vessel.getId()), incoming, record, OffsetDateTime.now());
     }
 
     /**
@@ -552,7 +493,7 @@ public class IntakeService {
                 : "the name \"" + name + "\"";
         IntakePayloads.NewVessel payload =
                 new IntakePayloads.NewVessel(v, searchedBy, resolver.suggest(v));
-        addSource(save(parsed, IntakeItemKind.NEW_VESSEL, null, null, name, payload),
+        itemStore.addSource(itemStore.save(parsed, IntakeItemKind.NEW_VESSEL, null, null, name, payload),
                 parsed, arrival);
         return true;
     }
@@ -589,10 +530,10 @@ public class IntakeService {
                                       VesselFieldDiff.Result diff) {
         for (IntakeItem pending : items.pendingForVessel(IntakeItemKind.VESSEL_FIELDS, vessel.getId())) {
             IntakePayloads.VesselFields existing =
-                    read(pending, IntakePayloads.VesselFields.class);
+                    itemStore.read(pending, IntakePayloads.VesselFields.class);
             if (existing == null) continue;
-            mergeInto(pending, existing, IntakeRecords.matchNote(how), v, diff);
-            addSource(pending, parsed, arrival);
+            itemStore.mergeInto(pending, existing, IntakeRecords.matchNote(how), v, diff);
+            itemStore.addSource(pending, parsed, arrival);
             // Not a new question, so the sweep's "raised" count does not grow. The email is on
             // the item and the reviewer will see it; the queue is no longer than it was.
             return false;
@@ -600,12 +541,12 @@ public class IntakeService {
         IntakePayloads.VesselFields payload = new IntakePayloads.VesselFields(
                 vessel.getId(), vessel.getName(), IntakeRecords.matchNote(how), v,
                 diff.conflicts(), diff.filled());
-        IntakeItem item = save(parsed, IntakeItemKind.VESSEL_FIELDS, vessel.getId(), null,
+        IntakeItem item = itemStore.save(parsed, IntakeItemKind.VESSEL_FIELDS, vessel.getId(), null,
                 vessel.getName(), payload);
         // Every row a rounding, a decided value or a figure the market contradicts: kept, and
         // off the queue. See VesselReviewPolicy.
         item.setMinor(VesselReviewPolicy.allMinor(diff.conflicts()));
-        addSource(item, parsed, arrival);
+        itemStore.addSource(item, parsed, arrival);
         // Minor or not it is an item, and "raised" is what the parse log counts.
         return true;
     }
@@ -676,9 +617,9 @@ public class IntakeService {
         // Closed as a discard, so the same name is not raised again either.
         for (IntakeItem item : items.pendingOfKind(IntakeItemKind.NEW_VESSEL)) {
             try {
-                IntakePayloads.NewVessel payload = read(item, IntakePayloads.NewVessel.class);
+                IntakePayloads.NewVessel payload = itemStore.read(item, IntakePayloads.NewVessel.class);
                 if (payload == null || payload.vessel() == null || !unnominated(payload.vessel())) continue;
-                closeWithNote(item, IntakeItemStatus.REJECTED, PLACEHOLDER_CLOSED);
+                IntakeItems.closeWithNote(item, IntakeItemStatus.REJECTED, PLACEHOLDER_CLOSED);
                 items.save(item);
             } catch (Exception e) {
                 log.warn("Could not close placeholder intake item {}: {}", item.getId(), e.toString());
@@ -690,15 +631,15 @@ public class IntakeService {
             try {
                 // Folded into an older question just above; nothing left to weigh on it.
                 if (item.getStatus() != IntakeItemStatus.PENDING) continue;
-                IntakePayloads.VesselFields payload = read(item, IntakePayloads.VesselFields.class);
+                IntakePayloads.VesselFields payload = itemStore.read(item, IntakePayloads.VesselFields.class);
                 if (payload == null || payload.vesselId() == null || payload.vessel() == null) continue;
                 Vessel vessel = vessels.findById(payload.vesselId()).orElse(null);
                 if (vessel == null) continue;
-                List<FieldDiff> rows = shown(item, vessel, payload);
+                List<FieldDiff> rows = itemStore.shown(item, vessel, payload);
                 // Every row settled by an earlier answer: the item would be an empty card, and
                 // allMinor() reads empty as "not minor", so it would sit in Needs review forever.
                 if (rows.isEmpty()) {
-                    closeWithNote(item, IntakeItemStatus.ACCEPTED, NOTHING_LEFT);
+                    IntakeItems.closeWithNote(item, IntakeItemStatus.ACCEPTED, NOTHING_LEFT);
                     items.save(item);
                     continue;
                 }
@@ -713,7 +654,7 @@ public class IntakeService {
         }
         for (IntakeItem item : items.pendingOfKind(IntakeItemKind.COMPANY_DETAILS)) {
             try {
-                IntakePayloads.CompanyDetails payload = read(item, IntakePayloads.CompanyDetails.class);
+                IntakePayloads.CompanyDetails payload = itemStore.read(item, IntakePayloads.CompanyDetails.class);
                 if (payload == null || payload.draft() == null) continue;
                 boolean minor = item.getCompanyId() != null && CompanyStyleIntake.isMinor(
                         item.getCompanyId(), payload.draft(),
@@ -755,7 +696,7 @@ public class IntakeService {
         boolean changed = !item.isMinor();
         item.setMinor(true);
 
-        IntakePayloads.CargoMerge payload = read(item, IntakePayloads.CargoMerge.class);
+        IntakePayloads.CargoMerge payload = itemStore.read(item, IntakePayloads.CargoMerge.class);
         Cargo existing = item.getCargoId() == null ? null
                 : cargoes.findById(item.getCargoId()).orElse(null);
         // A cargo since fixed, failed or withdrawn is no longer one the desk is working, so
@@ -827,15 +768,15 @@ public class IntakeService {
             IntakeItem oldest = group.get(0);
             for (IntakeItem newer : group.subList(1, group.size())) {
                 try {
-                    IntakePayloads.VesselFields keep = read(oldest, IntakePayloads.VesselFields.class);
-                    IntakePayloads.VesselFields later = read(newer, IntakePayloads.VesselFields.class);
+                    IntakePayloads.VesselFields keep = itemStore.read(oldest, IntakePayloads.VesselFields.class);
+                    IntakePayloads.VesselFields later = itemStore.read(newer, IntakePayloads.VesselFields.class);
                     if (keep == null || later == null || later.vessel() == null) continue;
-                    mergeInto(oldest, keep, later.matchedBy(), later.vessel(),
+                    itemStore.mergeInto(oldest, keep, later.matchedBy(), later.vessel(),
                             new VesselFieldDiff.Result(
                                     later.diffs() == null ? List.of() : later.diffs(),
                                     later.filled() == null ? List.of() : later.filled()));
-                    foldSources(newer, oldest);
-                    closeWithNote(newer, IntakeItemStatus.ACCEPTED, mergedInto(oldest.getId()));
+                    itemStore.foldSources(newer, oldest);
+                    IntakeItems.closeWithNote(newer, IntakeItemStatus.ACCEPTED, IntakeItems.mergedInto(oldest.getId()));
                     items.save(newer);
                 } catch (Exception e) {
                     log.warn("Could not fold intake item {} into {}: {}",
@@ -845,48 +786,13 @@ public class IntakeService {
         }
     }
 
-    /**
-     * Give every email behind one item to another, as sources of that item.
-     *
-     * <p>The sources of the old item are kept — its history is still what it was — and the
-     * emails are added to the new one, which is what makes both originals readable from the
-     * question that is still open.
-     */
-    private void foldSources(IntakeItem from, IntakeItem into) {
-        List<ParsedEmail> emails = new ArrayList<>();
-        if (from.getParsedEmail() != null) emails.add(from.getParsedEmail());
-        for (IntakeItemSource source : itemSources.forItem(from.getId())) {
-            if (source.getParsedEmail() != null && !emails.contains(source.getParsedEmail())) {
-                emails.add(source.getParsedEmail());
-            }
-        }
-        for (ParsedEmail parsedEmail : emails) addSource(into, parsedEmail, arrivals.arrivalOf(parsedEmail));
-    }
-
-    /**
-     * Close an item the system, not a person, has finished with.
-     *
-     * <p>{@code resolvedBy} is left null: nobody answered it, and a name would read in the
-     * History as a decision somebody made. The note carries what closed it.
-     */
-    private static void closeWithNote(IntakeItem item, IntakeItemStatus status, String note) {
-        item.setStatus(status);
-        item.setResolvedAt(OffsetDateTime.now());
-        item.setResolvedBy(null);
-        item.setResolutionNote(note);
-    }
-
-    private static String mergedInto(Long itemId) {
-        return "Merged into the waiting question about this vessel (#" + itemId + ")";
-    }
-
     private boolean convertToFieldsReview(IntakeItem item) {
         VesselLookup row = lookups.forItem(item.getId()).orElse(null);
         if (row == null || !VesselLookup.STATUS_OK.equals(row.getStatus())) return false;
         Vessel vessel = lookups.alreadyOnFile(row).orElse(null);
         if (vessel == null) return false;
 
-        IntakePayloads.NewVessel payload = read(item, IntakePayloads.NewVessel.class);
+        IntakePayloads.NewVessel payload = itemStore.read(item, IntakePayloads.NewVessel.class);
         if (payload == null || payload.vessel() == null) return false;
 
         VesselFieldDiff.Result diff = VesselFieldDiff.compare(vessel, payload.vessel());
@@ -894,18 +800,18 @@ public class IntakeService {
         // a question about her particulars takes this one as a merge: the same rule the email
         // path applies, or a lookup that lands a week after the list would open a second row
         // about the same ship.
-        IntakeItem waiting = oldestPendingParticulars(vessel.getId());
-        IntakePayloads.VesselFields existing = waiting == null ? null : read(waiting, IntakePayloads.VesselFields.class);
+        IntakeItem waiting = itemStore.oldestPendingParticulars(vessel.getId());
+        IntakePayloads.VesselFields existing = waiting == null ? null : itemStore.read(waiting, IntakePayloads.VesselFields.class);
         if (existing != null) {
-            mergeInto(waiting, existing, IntakeRecords.matchNote(IntakeResolver.VesselMatch.LOOKUP_IMO), payload.vessel(), diff);
-            foldSources(item, waiting);
-            closeWithNote(item, IntakeItemStatus.ACCEPTED, mergedInto(waiting.getId()));
+            itemStore.mergeInto(waiting, existing, IntakeRecords.matchNote(IntakeResolver.VesselMatch.LOOKUP_IMO), payload.vessel(), diff);
+            itemStore.foldSources(item, waiting);
+            IntakeItems.closeWithNote(item, IntakeItemStatus.ACCEPTED, IntakeItems.mergedInto(waiting.getId()));
             items.save(item);
         } else {
             item.setKind(IntakeItemKind.VESSEL_FIELDS);
             item.setVesselId(vessel.getId());
             item.setSubjectLabel(Text.truncate(vessel.getName(), 255));
-            item.setPayload(write(new IntakePayloads.VesselFields(
+            item.setPayload(itemStore.write(new IntakePayloads.VesselFields(
                     vessel.getId(), vessel.getName(),
                     IntakeRecords.matchNote(IntakeResolver.VesselMatch.LOOKUP_IMO), payload.vessel(),
                     diff.conflicts(), diff.filled())));
@@ -917,70 +823,6 @@ public class IntakeService {
         // open" cannot. Filed whether or not the question was merged.
         records.recordPosition(vessel, payload.vessel(), arrivals.arrivalOf(item.getParsedEmail()));
         return true;
-    }
-
-    /**
-     * The oldest particulars question still waiting about this hull, or null.
-     *
-     * <p>Oldest rather than newest, so every fold in the queue lands on the same row: the one
-     * that has been on the Intake tab longest, which is the one a reviewer already has open in
-     * their head.
-     */
-    private IntakeItem oldestPendingParticulars(Long vesselId) {
-        List<IntakeItem> waiting = items.pendingForVessel(IntakeItemKind.VESSEL_FIELDS, vesselId);
-        return waiting.isEmpty() ? null : waiting.get(waiting.size() - 1);
-    }
-
-    /**
-     * Fold a fresh reading into the question already waiting.
-     *
-     * <p>Union by field with the newer email's value where the two speak about the same one.
-     * The vessel paragraph is replaced wholesale for the same reason — accepting the item
-     * writes from it, and a half-old half-new paragraph would write figures no single email
-     * ever stated.
-     */
-    private void mergeInto(IntakeItem pending, IntakePayloads.VesselFields existing,
-                           String matchedBy, Extraction.ExtractedVessel v,
-                           VesselFieldDiff.Result diff) {
-        Map<String, FieldDiff> byField = new LinkedHashMap<>();
-        // A stored row for a field no longer compared (the vessel type was, until the column
-        // became a list of categories) is dropped rather than carried into the merged question.
-        Map<String, String> compared = VesselFieldDiff.fields();
-        for (FieldDiff d : existing.diffs()) {
-            if (compared.containsKey(d.field())) byField.put(d.field(), d);
-        }
-        for (FieldDiff d : diff.conflicts()) byField.put(d.field(), d);
-
-        List<String> filled = new ArrayList<>(existing.filled() == null
-                ? List.of() : existing.filled());
-        for (String f : diff.filled()) if (!filled.contains(f)) filled.add(f);
-
-        pending.setPayload(write(new IntakePayloads.VesselFields(
-                existing.vesselId(), existing.vesselName(), matchedBy, v,
-                List.copyOf(byField.values()), List.copyOf(filled))));
-        // Recomputed on the union: one significant row from a new arrival puts a minor item
-        // back on the queue, which is the point of it being a flag rather than a status.
-        pending.setMinor(VesselReviewPolicy.allMinor(List.copyOf(byField.values())));
-        items.save(pending);
-    }
-
-    /**
-     * Record that this email raised the item too.
-     *
-     * <p>Guarded because re-parsing a message must not double up its sources — the same rule
-     * the unique index states, checked here so it reads as "already counted" rather than as a
-     * constraint violation and a 500.
-     */
-    private void addSource(IntakeItem item, ParsedEmail parsed, Arrival arrival) {
-        if (itemSources.existsByIntakeItemIdAndParsedEmailId(item.getId(), parsed.getId())) return;
-        IntakeItemSource source = new IntakeItemSource();
-        source.setIntakeItem(item);
-        source.setParsedEmail(parsed);
-        source.setMailMessage(arrival.message());
-        source.setFeedItem(arrival.post());
-        source.setReportedByCompany(arrival.company());
-        source.setReportedAt(arrival.reportedAt());
-        itemSources.save(source);
     }
 
     private boolean raiseCargoMerge(ParsedEmail parsed, Arrival arrival, ResolvedCargo resolved,
@@ -997,17 +839,17 @@ public class IntakeService {
         // (its drawer lists these), so it does not hold up the Needs review count; the reweigh
         // pass merges it by itself the moment the anchors say it is the same cargo.
         for (IntakeItem pending : items.pendingCargoMerge(existing.getId())) {
-            pending.setPayload(write(payload));
+            pending.setPayload(itemStore.write(payload));
             pending.setMinor(true);
             items.save(pending);
-            addSource(pending, parsed, arrival);
+            itemStore.addSource(pending, parsed, arrival);
             return false;
         }
-        IntakeItem raised = save(parsed, IntakeItemKind.CARGO_MERGE, null, existing.getId(),
+        IntakeItem raised = itemStore.save(parsed, IntakeItemKind.CARGO_MERGE, null, existing.getId(),
                 Extraction.text(resolved.parsed().commodity()), payload);
         raised.setMinor(true);
         items.save(raised);
-        addSource(raised, parsed, arrival);
+        itemStore.addSource(raised, parsed, arrival);
         return true;
     }
 
@@ -1052,22 +894,22 @@ public class IntakeService {
             // Aggregated rather than replaced: every person and address any of the firm's mail
             // has carried, compared again on the whole - and minor again or not on the whole.
             IntakePayloads.CompanyDetails merged =
-                    styles.aggregate(read(open, IntakePayloads.CompanyDetails.class), payload);
-            open.setPayload(write(merged));
+                    styles.aggregate(itemStore.read(open, IntakePayloads.CompanyDetails.class), payload);
+            open.setPayload(itemStore.write(merged));
             open.setMinor(merged.isMinor());
             items.save(open);
-            addSource(open, parsed, arrival);
+            itemStore.addSource(open, parsed, arrival);
             return false;
         }
 
         if (items.countRejectedWithStyle(payload.styleHash()) > 0) return false;
 
-        IntakeItem item = save(parsed, IntakeItemKind.COMPANY_DETAILS, null, null, name, payload);
+        IntakeItem item = itemStore.save(parsed, IntakeItemKind.COMPANY_DETAILS, null, null, name, payload);
         item.setCompanyId(payload.companyId());
         // A moved website or a new mobile waits on the firm's own record and the Minor updates
         // sub-tab; a new name or email address is a question for the queue.
         item.setMinor(payload.isMinor());
-        addSource(item, parsed, arrival);
+        itemStore.addSource(item, parsed, arrival);
         return true;
     }
 
@@ -1087,18 +929,6 @@ public class IntakeService {
         return signature.style().contacts().stream()
                 .filter(c -> "email".equals(c.kind()))
                 .anyMatch(c -> com.chartering.service.SettingsService.isOwn(c.value(), own));
-    }
-
-    private IntakeItem save(ParsedEmail parsed, IntakeItemKind kind, Long vesselId, Long cargoId,
-                            String label, Object payload) {
-        IntakeItem item = new IntakeItem();
-        item.setParsedEmail(parsed);
-        item.setKind(kind);
-        item.setVesselId(vesselId);
-        item.setCargoId(cargoId);
-        item.setSubjectLabel(Text.truncate(label, 255));
-        item.setPayload(write(payload));
-        return items.save(item);
     }
 
     // ------------------------------------------------------------------ resolving items
@@ -1160,7 +990,7 @@ public class IntakeService {
     }
 
     private String resolveNewVessel(IntakeItem item, Action action, Long vesselId, String user) {
-        IntakePayloads.NewVessel payload = require(item, IntakePayloads.NewVessel.class);
+        IntakePayloads.NewVessel payload = itemStore.require(item, IntakePayloads.NewVessel.class);
         if (action == Action.DISCARD) return "Discarded; no vessel created.";
 
         Arrival arrival = arrivals.arrivalOf(item.getParsedEmail());
@@ -1201,7 +1031,7 @@ public class IntakeService {
 
     private String resolveVesselFields(IntakeItem item, Action action, List<String> fields,
                                        Map<String, String> corrections, String user) {
-        IntakePayloads.VesselFields payload = require(item, IntakePayloads.VesselFields.class);
+        IntakePayloads.VesselFields payload = itemStore.require(item, IntakePayloads.VesselFields.class);
         Vessel vessel = payload.vesselId() == null ? null
                 : vessels.findById(payload.vesselId()).orElse(null);
 
@@ -1210,7 +1040,7 @@ public class IntakeService {
             // that answer is what stops tomorrow's copy of the same list asking it again.
             int settled = 0;
             if (vessel != null) {
-                List<FieldDiff> rows = shown(item, vessel, payload);
+                List<FieldDiff> rows = itemStore.shown(item, vessel, payload);
                 settled = settle(item, vessel, fieldsOf(rows), reported(vessel, payload, rows),
                         IntakeFieldDecision.KEPT, Map.of(), Map.of(), user);
             }
@@ -1226,7 +1056,7 @@ public class IntakeService {
         // What the screen showed: the comparison made now rather than the one stored when the
         // email arrived (see VesselFieldDiff.preview), less anything these senders have already
         // settled — so "accept all" cannot write a figure the screen was not offering.
-        List<FieldDiff> onScreen = shown(item, vessel, payload);
+        List<FieldDiff> onScreen = itemStore.shown(item, vessel, payload);
         // Read off before anything is written. Correcting her deadweight moves the size a
         // capacity's unit is judged against, so the same reading asked about afterwards could
         // canonicalise differently - and a decision stored under a value the email never
@@ -1294,21 +1124,6 @@ public class IntakeService {
                     + (typed.size() == 1 ? " was corrected by hand." : " were corrected by hand.");
         }
         return summary;
-    }
-
-    /**
-     * The rows the reviewer was actually looking at.
-     *
-     * <p>The stored rows are the comparison made the day the email arrived, under that day's
-     * rules; the screen re-asks against the record as it stands and drops what these senders
-     * have already settled. An accept has to be answering that same list, or "accept all" would
-     * write a figure the screen never offered.
-     */
-    List<FieldDiff> shown(IntakeItem item, Vessel vessel, IntakePayloads.VesselFields payload) {
-        if (payload.vessel() == null) return payload.diffs() == null ? List.of() : payload.diffs();
-        List<Long> senders = arrivals.senderIdsOf(item);
-        return weigh(vessel, payload.vessel(), withoutSettled(vessel, payload.vessel(),
-                VesselFieldDiff.preview(vessel, payload.vessel()), senders).conflicts(), senders);
     }
 
     private static List<String> fieldsOf(List<FieldDiff> rows) {
@@ -1484,7 +1299,7 @@ public class IntakeService {
     }
 
     private String resolveCargoMerge(IntakeItem item, Action action) {
-        IntakePayloads.CargoMerge payload = require(item, IntakePayloads.CargoMerge.class);
+        IntakePayloads.CargoMerge payload = itemStore.require(item, IntakePayloads.CargoMerge.class);
         // Every arrival that asked it, newest first. The payload is the newest reading, so the
         // newest arrival is the one a separate cargo is created from; the others go onto
         // whichever cargo the answer names, so none of the brokers who sent it goes missing.
@@ -1676,40 +1491,6 @@ public class IntakeService {
         // how the repeat stays off the desk, and the reviewer should know that is what it is.
         if (c.getStatus() == CargoStatus.NOT_WORKABLE) sb.append(" (marked not workable)");
         return sb.toString();
-    }
-
-    private String write(Object payload) {
-        try {
-            return json.writeValueAsString(payload);
-        } catch (Exception e) {
-            throw new IllegalStateException("Could not write the review item: " + e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Read a payload back, tolerating one written by an older build.
-     *
-     * <p>Null rather than an exception, so a shape that has moved costs one unreadable item
-     * on a screen rather than a 500 on the list that holds it. {@link #require} is the
-     * version used where the payload is about to be acted on and its absence is fatal.
-     */
-    <T> T read(IntakeItem item, Class<T> type) {
-        try {
-            return json.readValue(item.getPayload(), type);
-        } catch (Exception e) {
-            log.warn("Intake item {} has an unreadable payload: {}", item.getId(), e.getMessage());
-            return null;
-        }
-    }
-
-    private <T> T require(IntakeItem item, Class<T> type) {
-        T payload = read(item, type);
-        if (payload == null) {
-            throw new IllegalArgumentException(
-                    "This item was raised by an older version and can no longer be applied. "
-                            + "Discard it and re-parse the email.");
-        }
-        return payload;
     }
 
     /**

@@ -96,11 +96,13 @@ class IntakeServiceTest {
                 new com.chartering.config.ParserProperties(), companyRepository, personRepository);
         IntakeRecords records = new IntakeRecords(cargoSources, cargoes, vessels, exNames,
                 positions, resolver);
+        IntakeItems itemStore = new IntakeItems(items, itemSources, decisions, fieldReports,
+                new ObjectMapper(), arrivals);
         service = new IntakeService(items, cargoSources, cargoes, vessels, itemSources,
                 decisions, aliases, fieldReports, positions, resolver,
                 styles, pasteService, settingsService, lookupService,
-                mock(com.chartering.service.VesselService.class), new ObjectMapper(),
-                directory, arrivals, records);
+                mock(com.chartering.service.VesselService.class),
+                directory, arrivals, records, itemStore);
         // The item is saved and then a source row is attached to it, so the mock has to hand
         // the entity back rather than null.
         when(items.save(any(IntakeItem.class))).thenAnswer(i -> i.getArgument(0));
