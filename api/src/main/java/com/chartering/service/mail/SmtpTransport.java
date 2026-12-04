@@ -1,6 +1,7 @@
 package com.chartering.service.mail;
 
 import com.chartering.service.SettingsService.CirculationSettings;
+import com.chartering.service.Text;
 import lombok.RequiredArgsConstructor;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -45,7 +46,7 @@ public class SmtpTransport {
     }
 
     public boolean hasUsername() {
-        return isSet(username());
+        return Text.hasText(username());
     }
 
     /**
@@ -56,9 +57,9 @@ public class SmtpTransport {
     public boolean hasPassword() {
         Optional<MailAccounts.Mailbox> mailbox = accounts.current();
         if (mailbox.isEmpty()) return false;
-        if (!mailbox.get().environment()) return isSet(mailbox.get().password());
+        if (!mailbox.get().environment()) return Text.hasText(mailbox.get().password());
         JavaMailSenderImpl impl = asImpl();
-        return impl != null && isSet(impl.getPassword());
+        return impl != null && Text.hasText(impl.getPassword());
     }
 
     /**
@@ -137,9 +138,5 @@ public class SmtpTransport {
 
     private JavaMailSenderImpl asImpl() {
         return mailSender instanceof JavaMailSenderImpl impl ? impl : null;
-    }
-
-    private static boolean isSet(String s) {
-        return s != null && !s.isBlank();
     }
 }

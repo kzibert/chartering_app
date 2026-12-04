@@ -25,6 +25,7 @@ import com.chartering.model.TradeArea;
 import com.chartering.model.Vessel;
 import com.chartering.model.VesselExName;
 import com.chartering.model.VesselPosition;
+import com.chartering.service.Text;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
 
@@ -185,11 +186,11 @@ public class DtoMapper {
                 p != null ? p.getTitle() : null,
                 p != null ? p.getJobTitle() : null,
                 effectiveGreeting(ct),
-                blankToNull(ct.getGreetingName()),
+                Text.trimToNull(ct.getGreetingName()),
                 p == null && ct.getCompany() != null,
                 ct.getCompany() != null ? ct.getCompany().getId() : null,
                 ct.getCompany() != null ? ct.getCompany().getName() : null,
-                ct.getContactKind(), ct.getContactValue(), blankToNull(ct.getLabel()), ct.getNotes(),
+                ct.getContactKind(), ct.getContactValue(), Text.trimToNull(ct.getLabel()), ct.getNotes(),
                 ct.isConfirmed(), ct.getConfirmedAt(), ct.getConfirmedBy(), ct.getConfirmNotes(),
                 ct.isBanned(), ct.isLegacy(), ct.isMain(), ct.isWorking(), ct.isCirc(), ct.isNoCirc(),
                 ct.isHasWhatsapp());
@@ -207,15 +208,11 @@ public class DtoMapper {
      * greeted generally, which is the intended default.
      */
     public static String effectiveGreeting(Contact ct) {
-        String own = blankToNull(ct.getGreetingName());
+        String own = Text.trimToNull(ct.getGreetingName());
         if (own != null) {
             return own;
         }
-        return ct.getPerson() != null ? blankToNull(ct.getPerson().getGreetingName()) : null;
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
+        return ct.getPerson() != null ? Text.trimToNull(ct.getPerson().getGreetingName()) : null;
     }
 
     /**

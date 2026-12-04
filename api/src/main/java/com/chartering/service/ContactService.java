@@ -262,18 +262,14 @@ public class ContactService {
         // Phones only. An email carrying "Work" would be a label about the person rather
         // than about the address, and clearing it on a kind change is the honest move —
         // the field was describing a number that this row no longer is.
-        ct.setLabel("phone".equalsIgnoreCase(req.getContactKind()) ? blankToNull(req.getLabel()) : null);
+        ct.setLabel("phone".equalsIgnoreCase(req.getContactKind()) ? Text.trimToNull(req.getLabel()) : null);
         ct.setNotes(req.getNotes());
         // Blank is stored as null, not as "": the two would read the same on screen but
         // differently in the merge, where an empty string is a greeting somebody chose and
         // null is the absence that falls through to the person's, then to "Sirs".
-        ct.setGreetingName(blankToNull(req.getGreetingName()));
+        ct.setGreetingName(Text.trimToNull(req.getGreetingName()));
         ct.setPerson(resolvePerson(req.getPersonId()));
         ct.setCompany(newCompany);
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 
     private Person resolvePerson(Long personId) {

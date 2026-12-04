@@ -35,6 +35,7 @@ import com.chartering.service.ContactService;
 import com.chartering.service.ParserSettings;
 import com.chartering.service.PersonService;
 import com.chartering.service.QuantityTolerance;
+import com.chartering.service.Text;
 import com.chartering.service.VesselTypes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -320,7 +321,7 @@ public class IntakePasteService {
             field(fields, "cityName", "City", company.getCityName(), parsed.getCityName());
             field(fields, "country", "Country", company.getCountry(), parsed.getCountry());
             field(fields, "website", "Website", company.getWebsite(), parsed.getWebsite());
-            String notes = blankToNull(parsed.getNotes());
+            String notes = Text.stripToNull(parsed.getNotes());
             if (notes != null && (company.getNotes() == null
                     || !company.getNotes().toLowerCase(Locale.ROOT).contains(notes.toLowerCase(Locale.ROOT)))) {
                 fields.add(new IntakePasteCompanyComparison.FieldRow("notes", "Notes (added below)",
@@ -356,7 +357,7 @@ public class IntakePasteService {
 
     private static void field(List<IntakePasteCompanyComparison.FieldRow> rows, String field, String label,
                               String current, String parsed) {
-        String read = blankToNull(parsed);
+        String read = Text.stripToNull(parsed);
         if (read == null) return;
         if (current != null && comparable(field, current).equals(comparable(field, read))) return;
         rows.add(new IntakePasteCompanyComparison.FieldRow(field, label, current, read));
@@ -369,7 +370,7 @@ public class IntakePasteService {
     }
 
     private static IntakePasteCompanyComparison.PersonRow matchPerson(String fullName, List<Person> onFile) {
-        String name = blankToNull(fullName);
+        String name = Text.stripToNull(fullName);
         if (name == null) return new IntakePasteCompanyComparison.PersonRow(null, null);
         for (Person p : onFile) {
             if (p.getFullName() != null && p.getFullName().strip().equalsIgnoreCase(name)) {
@@ -418,7 +419,7 @@ public class IntakePasteService {
         if (!created) {
             company = companies.findById(req.getCompanyId())
                     .orElseThrow(() -> new ResourceNotFoundException("Company", req.getCompanyId()));
-        } else if (req.getCompany() == null || blankToNull(req.getCompany().getName()) == null) {
+        } else if (req.getCompany() == null || Text.stripToNull(req.getCompany().getName()) == null) {
             throw new IllegalArgumentException("Pick a company on file, or give the new one a name.");
         }
         // One change set for the firm, its people and every address, so History reads the
@@ -447,7 +448,7 @@ public class IntakePasteService {
         int peopleAdded = 0;
         int peopleUpdated = 0;
         for (IntakePasteCompanyRequest.PersonChange p : nullToEmpty(req.getPeople())) {
-            String fullName = blankToNull(p.fullName());
+            String fullName = Text.stripToNull(p.fullName());
             if (p.existingPersonId() != null) {
                 Person person = onFileById.get(p.existingPersonId());
                 if (person == null) {
@@ -460,8 +461,8 @@ public class IntakePasteService {
             if (fullName == null || personIds.containsKey(key(fullName))) continue;
             PersonRequest body = new PersonRequest();
             body.setFullName(fullName);
-            body.setTitle(blankToNull(p.title()));
-            body.setJobTitle(blankToNull(p.jobTitle()));
+            body.setTitle(Text.stripToNull(p.title()));
+            body.setJobTitle(Text.stripToNull(p.jobTitle()));
             body.setCompanyId(companyId);
             personIds.put(key(fullName), personService.create(body).id());
             peopleAdded++;
@@ -477,10 +478,10 @@ public class IntakePasteService {
         int contactsUpdated = 0;
         List<String> skipped = new ArrayList<>();
         for (IntakePasteCompanyRequest.ContactChange c : nullToEmpty(req.getContacts())) {
-            String value = blankToNull(c.value());
+            String value = Text.stripToNull(c.value());
             String kind = c.kind() == null ? null : c.kind().strip().toLowerCase(Locale.ROOT);
             if (value == null || !("email".equals(kind) || "phone".equals(kind))) continue;
-            String personName = blankToNull(c.personName());
+            String personName = Text.stripToNull(c.personName());
             Long personId = personName == null ? null : personIds.get(key(personName));
 
             if (c.existingContactId() != null) {
@@ -499,7 +500,7 @@ public class IntakePasteService {
             body.setCompanyId(companyId);
             body.setContactKind(kind);
             body.setContactValue(value);
-            body.setLabel("phone".equals(kind) ? blankToNull(c.label()) : null);
+            body.setLabel("phone".equals(kind) ? Text.stripToNull(c.label()) : null);
             body.setPersonId(personId);
             contactService.create(body);
             contactsAdded++;
@@ -519,25 +520,25 @@ public class IntakePasteService {
     private static int applyCompanyChanges(Company company, IntakePasteCompanyRequest.CompanyChanges changes) {
         if (changes == null) return 0;
         int n = 0;
-        if (blankToNull(changes.name()) != null && !changes.name().strip().equals(company.getName())) {
+        if (Text.stripToNull(changes.name()) != null && !changes.name().strip().equals(company.getName())) {
             company.setName(changes.name().strip());
             n++;
         }
-        if (blankToNull(changes.cityName()) != null && !changes.cityName().strip().equals(company.getCityName())) {
+        if (Text.stripToNull(changes.cityName()) != null && !changes.cityName().strip().equals(company.getCityName())) {
             company.setCityName(changes.cityName().strip());
             n++;
         }
-        if (blankToNull(changes.country()) != null && !changes.country().strip().equals(company.getCountry())) {
+        if (Text.stripToNull(changes.country()) != null && !changes.country().strip().equals(company.getCountry())) {
             company.setCountry(changes.country().strip());
             n++;
         }
-        if (blankToNull(changes.website()) != null && !changes.website().strip().equals(company.getWebsite())) {
+        if (Text.stripToNull(changes.website()) != null && !changes.website().strip().equals(company.getWebsite())) {
             company.setWebsite(changes.website().strip());
             n++;
         }
-        String notes = blankToNull(changes.notes());
+        String notes = Text.stripToNull(changes.notes());
         if (notes != null) {
-            String current = blankToNull(company.getNotes());
+            String current = Text.stripToNull(company.getNotes());
             company.setNotes(current == null ? notes : current + "\n" + notes);
             n++;
         }
@@ -547,15 +548,15 @@ public class IntakePasteService {
     /** Same reasoning as {@link #applyCompanyChanges}: the greeting and notes stay as they are. */
     private static boolean updatePerson(Person person, IntakePasteCompanyRequest.PersonChange p) {
         boolean changed = false;
-        if (blankToNull(p.fullName()) != null && !p.fullName().strip().equals(person.getFullName())) {
+        if (Text.stripToNull(p.fullName()) != null && !p.fullName().strip().equals(person.getFullName())) {
             person.setFullName(p.fullName().strip());
             changed = true;
         }
-        if (blankToNull(p.title()) != null && !p.title().strip().equals(person.getTitle())) {
+        if (Text.stripToNull(p.title()) != null && !p.title().strip().equals(person.getTitle())) {
             person.setTitle(p.title().strip());
             changed = true;
         }
-        if (blankToNull(p.jobTitle()) != null && !p.jobTitle().strip().equals(person.getJobTitle())) {
+        if (Text.stripToNull(p.jobTitle()) != null && !p.jobTitle().strip().equals(person.getJobTitle())) {
             person.setJobTitle(p.jobTitle().strip());
             changed = true;
         }
@@ -568,7 +569,7 @@ public class IntakePasteService {
      */
     private boolean updateContact(Contact contact, String label, Long personId) {
         boolean changed = false;
-        String newLabel = blankToNull(label);
+        String newLabel = Text.stripToNull(label);
         if ("phone".equalsIgnoreCase(contact.getContactKind()) && newLabel != null
                 && !newLabel.equals(contact.getLabel())) {
             contact.setLabel(newLabel);
@@ -600,9 +601,5 @@ public class IntakePasteService {
 
     private static <T> List<T> nullToEmpty(List<T> list) {
         return list == null ? List.of() : list;
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.strip();
     }
 }

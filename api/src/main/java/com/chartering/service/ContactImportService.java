@@ -79,9 +79,9 @@ public class ContactImportService {
         List<String> fileWarnings = new ArrayList<>(parsed.fileWarnings());
 
         for (ParsedRow row : parsed.rows()) {
-            if (isBlank(row.organisationName)) {
+            if (Text.isBlank(row.organisationName)) {
                 fileWarnings.add("Line " + row.lineNumber + ": no company named, row skipped"
-                        + (isBlank(row.fullName) ? "" : " (" + row.fullName + ")"));
+                        + (Text.isBlank(row.fullName) ? "" : " (" + row.fullName + ")"));
                 continue;
             }
             Group group = groups.computeIfAbsent(key(row.organisationName), k -> new Group());
@@ -303,17 +303,17 @@ public class ContactImportService {
                 // sheet, not a source of record: overwriting a city somebody typed with one
                 // scraped off a signature block loses the better of the two, and it does it
                 // silently. Only genuinely empty fields are filled in.
-                if (isBlank(company.getCityName())) company.setCityName(trimToNull(req.cityName()));
-                if (isBlank(company.getCountry())) company.setCountry(trimToNull(req.country()));
-                if (isBlank(company.getWebsite())) company.setWebsite(trimToNull(req.website()));
+                if (Text.isBlank(company.getCityName())) company.setCityName(Text.trimToNull(req.cityName()));
+                if (Text.isBlank(company.getCountry())) company.setCountry(Text.trimToNull(req.country()));
+                if (Text.isBlank(company.getWebsite())) company.setWebsite(Text.trimToNull(req.website()));
                 counter.companiesMatched++;
             } else {
                 company = new Company();
                 company.setName(req.name().trim());
-                company.setCityName(trimToNull(req.cityName()));
-                company.setCountry(trimToNull(req.country()));
-                company.setWebsite(trimToNull(req.website()));
-                company.setNotes(trimToNull(req.notes()));
+                company.setCityName(Text.trimToNull(req.cityName()));
+                company.setCountry(Text.trimToNull(req.country()));
+                company.setWebsite(Text.trimToNull(req.website()));
+                company.setNotes(Text.trimToNull(req.notes()));
                 // Imported, but not "legacy": that flag means a row carried over from the
                 // old database, and the Source filter on the People tab exists to tell those
                 // apart from data entered since. A contact met at a trade fair last month is
@@ -348,17 +348,17 @@ public class ContactImportService {
                 person = personRepository.findById(req.matchedId())
                         .orElseThrow(() -> new ResourceNotFoundException("Person", req.matchedId()));
                 // Same rule as for a matched company: fill the gaps, overwrite nothing.
-                if (isBlank(person.getJobTitle())) person.setJobTitle(trimToNull(req.jobTitle()));
-                if (isBlank(person.getGreetingName())) person.setGreetingName(trimToNull(req.greetingName()));
-                if (isBlank(person.getTitle())) person.setTitle(trimToNull(req.title()));
+                if (Text.isBlank(person.getJobTitle())) person.setJobTitle(Text.trimToNull(req.jobTitle()));
+                if (Text.isBlank(person.getGreetingName())) person.setGreetingName(Text.trimToNull(req.greetingName()));
+                if (Text.isBlank(person.getTitle())) person.setTitle(Text.trimToNull(req.title()));
                 counter.peopleMatched++;
             } else {
                 person = new Person();
                 person.setFullName(req.fullName().trim());
-                person.setTitle(trimToNull(req.title()));
-                person.setJobTitle(trimToNull(req.jobTitle()));
-                person.setGreetingName(trimToNull(req.greetingName()));
-                person.setNotes(trimToNull(req.notes()));
+                person.setTitle(Text.trimToNull(req.title()));
+                person.setJobTitle(Text.trimToNull(req.jobTitle()));
+                person.setGreetingName(Text.trimToNull(req.greetingName()));
+                person.setNotes(Text.trimToNull(req.notes()));
                 person.setCompany(company);
                 person.setLegacy(false);
                 counter.peopleNew++;
@@ -392,7 +392,7 @@ public class ContactImportService {
      */
     private boolean saveContact(ImportContactRequest req, Person person, Company company,
                                 Counter counter, Map<Long, Set<String>> onFile) {
-        String value = trimToNull(req.value());
+        String value = Text.trimToNull(req.value());
         if (value == null) return false;
         if ("email".equals(req.kind())) {
             value = value.toLowerCase(Locale.ROOT);
@@ -421,7 +421,7 @@ public class ContactImportService {
         contact.setContactValue(value);
         // Phones only — an email has no such thing, and the parser never sets one on an
         // email, but a hand-edited preview could.
-        contact.setLabel("phone".equals(req.kind()) ? trimToNull(req.label()) : null);
+        contact.setLabel("phone".equals(req.kind()) ? Text.trimToNull(req.label()) : null);
         contact.setLegacy(false);
         // Not legacy - that means carried over from the old database - but it did arrive in
         // a file, and that is the distinction the Source filter on the People tab asks for:
@@ -526,31 +526,23 @@ public class ContactImportService {
      * record in the database.
      */
     private static String notesFrom(ParsedRow row) {
-        return isBlank(row.tags) ? null : "Imported — tags: " + row.tags.trim();
+        return Text.isBlank(row.tags) ? null : "Imported — tags: " + row.tags.trim();
     }
 
     private static String firstNonBlank(Group group, Function<ParsedRow, String> field) {
         if (group.organisationRow != null) {
             String value = field.apply(group.organisationRow);
-            if (!isBlank(value)) return value;
+            if (!Text.isBlank(value)) return value;
         }
         for (ParsedRow row : group.peopleRows) {
             String value = field.apply(row);
-            if (!isBlank(value)) return value;
+            if (!Text.isBlank(value)) return value;
         }
         return null;
     }
 
     private static <T> List<T> nullToEmpty(List<T> list) {
         return list == null ? List.of() : list;
-    }
-
-    private static boolean isBlank(String s) {
-        return s == null || s.isBlank();
-    }
-
-    private static String trimToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 
     /** One company's rows, before anything has been looked up. */

@@ -54,9 +54,8 @@ public class GlobalExceptionHandler {
         return body(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    /** Mail isn't set up (or the SMTP host is unreachable) — the server can't serve the request yet. */
-    @ExceptionHandler(MailNotConfiguredException.class)
-    public ResponseEntity<Map<String, Object>> handleMailNotConfigured(MailNotConfiguredException ex) {
+    @ExceptionHandler(NotConfiguredException.class)
+    public ResponseEntity<Map<String, Object>> handleNotConfigured(NotConfiguredException ex) {
         return body(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
@@ -74,7 +73,7 @@ public class GlobalExceptionHandler {
      * deployment is broken must not be the same number, because the person reading it is
      * being asked to tell those two apart.
      *
-     * <p>So it is reported as 503, alongside {@link MailNotConfiguredException}: the mail
+     * <p>So it is reported as 503, alongside {@link NotConfiguredException}: the mail
      * service this app depends on would not take the message. Which of the two it was is in
      * the body — the provider's own refusal, verbatim — and that is the part worth reading
      * either way.
@@ -87,15 +86,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MailSendFailedException.class)
     public ResponseEntity<Map<String, Object>> handleMailSendFailed(MailSendFailedException ex) {
         log.warn("Outgoing mail was refused: {}", ex.getMessage(), ex);
-        return body(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
-    }
-
-    /**
-     * The feature is on but its embedding server address is not set. 503 rather than 404: the
-     * feature is part of this deployment and the fix is a setting, not a missing endpoint.
-     */
-    @ExceptionHandler(EmbeddingNotConfiguredException.class)
-    public ResponseEntity<Map<String, Object>> handleEmbeddingNotConfigured(EmbeddingNotConfiguredException ex) {
         return body(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
@@ -115,12 +105,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationFailedException.class)
     public ResponseEntity<Map<String, Object>> handleAuthFailed(AuthenticationFailedException ex) {
         return body(HttpStatus.UNAUTHORIZED, ex.getMessage());
-    }
-
-    /** No password configured server-side: nobody can log in until one is. */
-    @ExceptionHandler(AuthNotConfiguredException.class)
-    public ResponseEntity<Map<String, Object>> handleAuthNotConfigured(AuthNotConfiguredException ex) {
-        return body(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     /** Conflicting state, e.g. starting a campaign while one is already running. */

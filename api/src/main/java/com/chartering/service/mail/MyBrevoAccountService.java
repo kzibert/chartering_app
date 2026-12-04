@@ -5,6 +5,7 @@ import com.chartering.dto.BrevoAccountResponse;
 import com.chartering.model.BrevoAccount;
 import com.chartering.repository.BrevoAccountRepository;
 import com.chartering.security.CredentialCipher;
+import com.chartering.service.Text;
 import com.chartering.tenancy.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,8 +54,8 @@ public class MyBrevoAccountService {
             account.setApiKeyEnc(cipher.encrypt(key));
             account.setKeyHint(hint(key));
         }
-        account.setSenderAddress(blankToNull(req.getSenderAddress()));
-        account.setSenderName(blankToNull(req.getSenderName()));
+        account.setSenderAddress(Text.trimToNull(req.getSenderAddress()));
+        account.setSenderName(Text.trimToNull(req.getSenderName()));
         accounts.save(account);
         log.info("Brevo account of user {} saved{}", me, key.isEmpty() ? "" : " with a new key");
         return get();
@@ -69,9 +70,5 @@ public class MyBrevoAccountService {
     /** The last four characters: enough to tell two keys apart, nothing to send with. */
     static String hint(String key) {
         return key.length() <= 4 ? "..." : "..." + key.substring(key.length() - 4);
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 }

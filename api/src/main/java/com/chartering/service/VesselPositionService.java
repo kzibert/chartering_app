@@ -246,17 +246,17 @@ public class VesselPositionService {
 
         p.setOpenPort(r.getOpenPortId() == null ? null : portRepository.findById(r.getOpenPortId())
                 .orElseThrow(() -> new ResourceNotFoundException("Port", r.getOpenPortId())));
-        p.setOpenPortText(blankToNull(r.getOpenPortText()));
+        p.setOpenPortText(Text.blankToNull(r.getOpenPortText()));
         p.setOpenArea(r.getOpenAreaId() == null ? null
                 : tradeAreaRepository.findById(r.getOpenAreaId())
                         .orElseThrow(() -> new ResourceNotFoundException("Trade area", r.getOpenAreaId())));
 
         p.setOpenFrom(r.getOpenFrom());
         p.setOpenTo(r.getOpenTo());
-        p.setOpenText(blankToNull(r.getOpenText()));
+        p.setOpenText(Text.blankToNull(r.getOpenText()));
 
-        p.setLastCargo(blankToNull(r.getLastCargo()));
-        p.setCargoPreferences(blankToNull(r.getCargoPreferences()));
+        p.setLastCargo(Text.blankToNull(r.getLastCargo()));
+        p.setCargoPreferences(Text.blankToNull(r.getCargoPreferences()));
 
         p.setReportedByCompany(r.getReportedByCompanyId() == null ? null
                 : companyRepository.findById(r.getReportedByCompanyId())
@@ -276,7 +276,7 @@ public class VesselPositionService {
         if (r.getReportedAt() != null) p.setReportedAt(r.getReportedAt());
         else if (p.getReportedAt() == null) p.setReportedAt(OffsetDateTime.now());
 
-        p.setNotes(blankToNull(r.getNotes()));
+        p.setNotes(Text.blankToNull(r.getNotes()));
     }
 
     public static PositionStatus parseStatus(String value) {
@@ -286,9 +286,5 @@ public class VesselPositionService {
             throw new IllegalArgumentException(
                     "status must be one of: " + Arrays.toString(PositionStatus.values()));
         }
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s;
     }
 }

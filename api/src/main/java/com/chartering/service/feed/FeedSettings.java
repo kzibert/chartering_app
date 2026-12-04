@@ -5,6 +5,7 @@ import com.chartering.model.AppSetting;
 import com.chartering.service.SettingsStore;
 import com.chartering.service.ModelEndpoint;
 import com.chartering.service.ParserSettings;
+import com.chartering.service.Text;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -123,15 +124,15 @@ public class FeedSettings {
         String system = stored.get(SYSTEM_PROMPT);
         String notes = stored.get(NOTES_PROMPT);
         return new Values(
-                readInt(stored, CONTEXT_WINDOW_TOKENS, DEFAULT_CONTEXT_WINDOW),
-                readInt(stored, SUMMARY_MAX_TOKENS, DEFAULT_SUMMARY_MAX_TOKENS),
-                readInt(stored, NOTES_MAX_TOKENS, DEFAULT_NOTES_MAX_TOKENS),
-                readInt(stored, LOOKBACK_DAYS, DEFAULT_LOOKBACK_DAYS),
-                readInt(stored, MAX_CALLS_PER_TOPIC, DEFAULT_MAX_CALLS_PER_TOPIC),
-                readInt(stored, FETCH_INTERVAL_MINUTES, DEFAULT_FETCH_INTERVAL_MINUTES),
-                isBlank(system) ? FeedPrompts.DEFAULT_SYSTEM : system,
-                isBlank(notes) ? FeedPrompts.DEFAULT_NOTES : notes,
-                !isBlank(system), !isBlank(notes));
+                SettingsStore.readInt(stored, CONTEXT_WINDOW_TOKENS, DEFAULT_CONTEXT_WINDOW),
+                SettingsStore.readInt(stored, SUMMARY_MAX_TOKENS, DEFAULT_SUMMARY_MAX_TOKENS),
+                SettingsStore.readInt(stored, NOTES_MAX_TOKENS, DEFAULT_NOTES_MAX_TOKENS),
+                SettingsStore.readInt(stored, LOOKBACK_DAYS, DEFAULT_LOOKBACK_DAYS),
+                SettingsStore.readInt(stored, MAX_CALLS_PER_TOPIC, DEFAULT_MAX_CALLS_PER_TOPIC),
+                SettingsStore.readInt(stored, FETCH_INTERVAL_MINUTES, DEFAULT_FETCH_INTERVAL_MINUTES),
+                Text.isBlank(system) ? FeedPrompts.DEFAULT_SYSTEM : system,
+                Text.isBlank(notes) ? FeedPrompts.DEFAULT_NOTES : notes,
+                !Text.isBlank(system), !Text.isBlank(notes));
     }
 
     public static Values defaults() {
@@ -157,7 +158,7 @@ public class FeedSettings {
                 .collect(Collectors.toMap(AppSetting::getKey, AppSetting::getValue));
         ModelEndpoint parserEndpoint = parser.endpoint();
         String configuredUrl = firstNonBlank(props.getLlmUrl(), parserEndpoint.url());
-        String configuredModel = blankToEmpty(props.getLlmModel());
+        String configuredModel = Text.stripToEmpty(props.getLlmModel());
         String url = firstNonBlank(stored.get(MODEL_URL), configuredUrl);
         String model = firstNonBlank(stored.get(MODEL_NAME), configuredModel);
         // The parser's model name belongs to the parser's server; sent to another one it names
@@ -172,12 +173,12 @@ public class FeedSettings {
     @Transactional
     public ModelEndpoint updateEndpoint(String modelUrl, String modelName) {
         if (modelUrl != null) {
-            putOrClear(MODEL_URL,
+            repository.putOrClear(MODEL_URL,
                     modelUrl.isBlank() ? "" : ModelEndpoint.requireCompletionsUrl(modelUrl),
                     endpoint().configuredUrl());
         }
         if (modelName != null) {
-            putOrClear(MODEL_NAME, modelName.strip(), blankToEmpty(props.getLlmModel()));
+            repository.putOrClear(MODEL_NAME, modelName.strip(), Text.stripToEmpty(props.getLlmModel()));
         }
         ModelEndpoint endpoint = endpoint();
         log.info("Feed model endpoint: {}{} ({})", endpoint.url(),
@@ -202,19 +203,19 @@ public class FeedSettings {
     public int fetchIntervalMinutes() {
         Map<String, String> stored = repository.findByKeyIn(List.of(FETCH_INTERVAL_MINUTES)).stream()
                 .collect(Collectors.toMap(AppSetting::getKey, AppSetting::getValue));
-        return readInt(stored, FETCH_INTERVAL_MINUTES, DEFAULT_FETCH_INTERVAL_MINUTES);
+        return SettingsStore.readInt(stored, FETCH_INTERVAL_MINUTES, DEFAULT_FETCH_INTERVAL_MINUTES);
     }
 
     @Transactional
     public Values update(Update u) {
         Values current = values();
         validate(u, current);
-        if (u.contextWindowTokens() != null) put(CONTEXT_WINDOW_TOKENS, u.contextWindowTokens());
-        if (u.summaryMaxTokens() != null) put(SUMMARY_MAX_TOKENS, u.summaryMaxTokens());
-        if (u.notesMaxTokens() != null) put(NOTES_MAX_TOKENS, u.notesMaxTokens());
-        if (u.lookbackDays() != null) put(LOOKBACK_DAYS, u.lookbackDays());
-        if (u.maxCallsPerTopic() != null) put(MAX_CALLS_PER_TOPIC, u.maxCallsPerTopic());
-        if (u.fetchIntervalMinutes() != null) put(FETCH_INTERVAL_MINUTES, u.fetchIntervalMinutes());
+        if (u.contextWindowTokens() != null) repository.put(CONTEXT_WINDOW_TOKENS, String.valueOf(u.contextWindowTokens()));
+        if (u.summaryMaxTokens() != null) repository.put(SUMMARY_MAX_TOKENS, String.valueOf(u.summaryMaxTokens()));
+        if (u.notesMaxTokens() != null) repository.put(NOTES_MAX_TOKENS, String.valueOf(u.notesMaxTokens()));
+        if (u.lookbackDays() != null) repository.put(LOOKBACK_DAYS, String.valueOf(u.lookbackDays()));
+        if (u.maxCallsPerTopic() != null) repository.put(MAX_CALLS_PER_TOPIC, String.valueOf(u.maxCallsPerTopic()));
+        if (u.fetchIntervalMinutes() != null) repository.put(FETCH_INTERVAL_MINUTES, String.valueOf(u.fetchIntervalMinutes()));
         putPrompt(SYSTEM_PROMPT, u.systemPrompt(), FeedPrompts.DEFAULT_SYSTEM);
         putPrompt(NOTES_PROMPT, u.notesPrompt(), FeedPrompts.DEFAULT_NOTES);
         Values values = values();
@@ -279,50 +280,12 @@ public class FeedSettings {
         if (value.isBlank() || value.strip().equals(defaultText.strip())) {
             repository.deleteByKeyIn(List.of(key));
         } else {
-            put(key, value);
-        }
-    }
-
-    /** A value equal to the configured one is not stored — {@code putPrompt}'s rule, for an address. */
-    private void putOrClear(String key, String value, String configured) {
-        if (value.isEmpty() || value.equals(configured)) {
-            repository.deleteByKeyIn(List.of(key));
-        } else {
-            put(key, value);
+            repository.put(key, value);
         }
     }
 
     private static String firstNonBlank(String preferred, String fallback) {
-        return isBlank(preferred) ? blankToEmpty(fallback) : preferred.strip();
-    }
-
-    private static String blankToEmpty(String s) {
-        return s == null ? "" : s.strip();
-    }
-
-    private void put(String key, Object value) {
-        AppSetting s = repository.findById(key).orElseGet(() -> {
-            AppSetting fresh = new AppSetting();
-            fresh.setKey(key);
-            return fresh;
-        });
-        s.setValue(String.valueOf(value));
-        repository.save(s);
-    }
-
-    private static int readInt(Map<String, String> stored, String key, int fallback) {
-        String raw = stored.get(key);
-        if (raw == null || raw.isBlank()) return fallback;
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
-            log.warn("Setting {} holds an unreadable value '{}', using the default", key, raw);
-            return fallback;
-        }
-    }
-
-    private static boolean isBlank(String s) {
-        return s == null || s.isBlank();
+        return Text.isBlank(preferred) ? Text.stripToEmpty(fallback) : preferred.strip();
     }
 
     private static List<String> concat(List<String> a, List<String> b) {

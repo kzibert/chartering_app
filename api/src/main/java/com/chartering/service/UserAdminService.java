@@ -72,14 +72,14 @@ public class UserAdminService {
             throw new IllegalStateException("The username '" + username + "' is already taken.");
         }
 
-        String typed = blankToNull(request.getPassword());
+        String typed = Text.trimToNull(request.getPassword());
         String password = typed != null ? typed : PasswordPolicy.temporary();
         PasswordPolicy.check(password, username);
 
         AppUser user = new AppUser();
         user.setTenant(tenant);
         user.setUsername(username);
-        user.setDisplayName(blankToNull(request.getDisplayName()));
+        user.setDisplayName(Text.trimToNull(request.getDisplayName()));
         user.setRole(request.getRole());
         user.setPasswordHash(passwordEncoder.encode(password));
         // Whoever typed it, an administrator has seen it.
@@ -95,7 +95,7 @@ public class UserAdminService {
     public UserResponse update(AuthenticatedUser caller, Long id, UserUpdateRequest request) {
         AppUser user = load(caller, id);
         requireMayManage(caller, user);
-        user.setDisplayName(blankToNull(request.getDisplayName()));
+        user.setDisplayName(Text.trimToNull(request.getDisplayName()));
 
         if (user.getRole() != request.getRole()) {
             if (isSelf(caller, user)) {
@@ -198,10 +198,6 @@ public class UserAdminService {
 
     private static boolean isSelf(AuthenticatedUser caller, AppUser user) {
         return user.getId().equals(caller.userId());
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 
     static UserResponse toResponse(AppUser u) {

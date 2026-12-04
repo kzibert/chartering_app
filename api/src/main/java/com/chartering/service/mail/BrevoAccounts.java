@@ -4,6 +4,7 @@ import com.chartering.config.BrevoProperties;
 import com.chartering.model.BrevoAccount;
 import com.chartering.repository.BrevoAccountRepository;
 import com.chartering.security.CredentialCipher;
+import com.chartering.service.Text;
 import com.chartering.tenancy.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,7 +69,7 @@ public class BrevoAccounts {
 
     /** Whether the server's key is this person's - shown, not editable, on their card. */
     public boolean environmentKeyFor(Long userId) {
-        return isSet(props.getApiKey()) && mailAccounts.isEnvironmentOwner(userId);
+        return Text.hasText(props.getApiKey()) && mailAccounts.isEnvironmentOwner(userId);
     }
 
     /**
@@ -84,9 +85,5 @@ public class BrevoAccounts {
             log.warn("Brevo key of user {} cannot be used: {}", a.getUserId(), e.getMessage());
             return Optional.empty();
         }
-    }
-
-    private static boolean isSet(String s) {
-        return s != null && !s.isBlank();
     }
 }

@@ -2,9 +2,10 @@ package com.chartering.service.mail;
 
 import com.chartering.config.MailCampaignProperties;
 import com.chartering.dto.CampaignRecipientRequest;
-import com.chartering.exception.MailNotConfiguredException;
+import com.chartering.exception.NotConfiguredException;
 import com.chartering.service.MailTemplateService;
 import com.chartering.service.SettingsService.CirculationSettings;
+import com.chartering.service.Text;
 import jakarta.mail.Address;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -55,7 +56,7 @@ public class SmtpCircularSender implements CircularSender {
         }
         List<String> missing = new ArrayList<>();
         // Host comes from Settings, which falls back to MAIL_HOST when it was never changed.
-        if (!isSet(cfg.smtpHost())) {
+        if (!Text.hasText(cfg.smtpHost())) {
             missing.add("SMTP host (Settings, or MAIL_HOST)");
         }
         if (!transport.hasUsername()) {
@@ -64,7 +65,7 @@ public class SmtpCircularSender implements CircularSender {
         if (!transport.hasPassword()) {
             missing.add("MAIL_PASSWORD");
         }
-        if (!isSet(cfg.fromAddress())) {
+        if (!Text.hasText(cfg.fromAddress())) {
             missing.add("From address (Settings, or MAIL_FROM)");
         }
         return missing;
@@ -78,10 +79,6 @@ public class SmtpCircularSender implements CircularSender {
     /** The mailbox the app authenticates as, for the config screen. Never the password. */
     public String username() {
         return transport.username();
-    }
-
-    private static boolean isSet(String s) {
-        return s != null && !s.isBlank();
     }
 
     /** One run's SMTP transport, frozen against the settings the campaign started with. */
@@ -108,7 +105,7 @@ public class SmtpCircularSender implements CircularSender {
             try {
                 sender.testConnection();
             } catch (Exception e) {
-                throw new MailNotConfiguredException("Could not connect to %s:%d — %s"
+                throw new NotConfiguredException("Could not connect to %s:%d — %s"
                         .formatted(sender.getHost(), sender.getPort(),
                                 CircularSendException.rootMessage(e)));
             }
@@ -122,7 +119,7 @@ public class SmtpCircularSender implements CircularSender {
                 mime.setFrom(new InternetAddress(cfg.fromAddress(), cfg.fromName(), "UTF-8"));
                 mime.setRecipient(Message.RecipientType.TO, new InternetAddress(r.getEmail().trim()));
                 mime.setSubject(templates.renderText(subjectTemplate, r), "UTF-8");
-                if (isSet(props.getReplyTo())) {
+                if (Text.hasText(props.getReplyTo())) {
                     mime.setReplyTo(new Address[]{new InternetAddress(props.getReplyTo().trim())});
                 }
 
@@ -141,7 +138,7 @@ public class SmtpCircularSender implements CircularSender {
                 alternative.addBodyPart(htmlPart);
                 mime.setContent(alternative);
 
-                if (isSet(props.getUnsubscribeMailto())) {
+                if (Text.hasText(props.getUnsubscribeMailto())) {
                     mime.setHeader("List-Unsubscribe",
                             "<mailto:%s>".formatted(props.getUnsubscribeMailto().trim()));
                 }

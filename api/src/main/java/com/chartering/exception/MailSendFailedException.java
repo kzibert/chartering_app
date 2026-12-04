@@ -4,7 +4,7 @@ package com.chartering.exception;
  * The mail server refused a message this app tried to send by hand — a reply from the
  * Mailbox tab.
  *
- * <p>Separate from {@link MailNotConfiguredException}, which says the send was never
+ * <p>Separate from {@link NotConfiguredException}, which says the send was never
  * attempted because something is missing. This one says it was attempted and the provider
  * said no, which is a different thing to read on a screen still holding the text you wrote:
  * nothing here is worth changing, and the same button may well work on the second press.

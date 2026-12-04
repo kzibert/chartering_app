@@ -1,5 +1,7 @@
 package com.chartering.service.imports;
 
+import com.chartering.service.Text;
+
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -201,7 +203,7 @@ public class ContactCsvParser {
         String last = get(record, headers, "lastName");
         String org = get(record, headers, "organization");
 
-        if (isBlank(name)) {
+        if (Text.isBlank(name)) {
             name = joinName(first, last);
         }
 
@@ -214,10 +216,10 @@ public class ContactCsvParser {
                 || type.equalsIgnoreCase("organisation")
                 || type.equalsIgnoreCase("company");
         row.organisation = typeSaysOrganisation
-                || (type.isEmpty() && isBlank(first) && isBlank(last)
-                    && !isBlank(org) && org.equalsIgnoreCase(nullToEmpty(name)));
+                || (type.isEmpty() && Text.isBlank(first) && Text.isBlank(last)
+                    && !Text.isBlank(org) && org.equalsIgnoreCase(nullToEmpty(name)));
 
-        row.organisationName = !isBlank(org) ? org : (row.organisation ? name : null);
+        row.organisationName = !Text.isBlank(org) ? org : (row.organisation ? name : null);
         if (!row.organisation) {
             row.fullName = name;
             row.firstName = first;
@@ -227,7 +229,7 @@ public class ContactCsvParser {
 
         // An export's trailing blank line, or a row whose every useful column was empty:
         // nothing to file, and nowhere to file it.
-        if (isBlank(name) && isBlank(row.organisationName)) {
+        if (Text.isBlank(name) && Text.isBlank(row.organisationName)) {
             return null;
         }
 
@@ -238,11 +240,11 @@ public class ContactCsvParser {
 
         row.tags = get(record, headers, "tags");
         String notes = get(record, headers, "notes");
-        if (!isBlank(notes)) {
-            row.tags = isBlank(row.tags) ? notes : row.tags + "; " + notes;
+        if (!Text.isBlank(notes)) {
+            row.tags = Text.isBlank(row.tags) ? notes : row.tags + "; " + notes;
         }
 
-        if (!row.organisation && isBlank(row.organisationName)) {
+        if (!row.organisation && Text.isBlank(row.organisationName)) {
             row.warnings.add("No company named on this row.");
         }
         if (row.contacts.isEmpty() && !row.organisation) {
@@ -256,9 +258,9 @@ public class ContactCsvParser {
         for (String prefix : ADDRESS_PREFIXES) {
             String city = raw(record, headers, prefix + "city");
             String country = raw(record, headers, prefix + "country");
-            if (!isBlank(city) || !isBlank(country)) {
-                row.cityName = trimToNull(city);
-                row.country = trimToNull(country);
+            if (!Text.isBlank(city) || !Text.isBlank(country)) {
+                row.cityName = Text.trimToNull(city);
+                row.country = Text.trimToNull(country);
                 return;
             }
         }
@@ -276,7 +278,7 @@ public class ContactCsvParser {
     private void readWebsite(CSVRecord record, Map<String, Integer> headers, ParsedRow row) {
         for (String header : List.of("website", "workwebsite", "homewebsite", "url", "webpage")) {
             String value = raw(record, headers, header);
-            if (isBlank(value)) continue;
+            if (Text.isBlank(value)) continue;
             for (String part : value.split("[\\s,;|]+")) {
                 for (String piece : splitHostsAndEmails(part)) {
                     if (EMAIL.matcher(piece).matches()) {
@@ -316,7 +318,7 @@ public class ContactCsvParser {
     private void readEmails(CSVRecord record, Map<String, Integer> headers, ParsedRow row) {
         for (String header : EMAIL_HEADERS) {
             String value = raw(record, headers, header);
-            if (isBlank(value)) continue;
+            if (Text.isBlank(value)) continue;
             // One cell can hold several, separated by whatever the exporter felt like.
             for (String candidate : value.split("[\\s,;|]+")) {
                 String cleaned = candidate.trim().replaceAll("^<|>$", "");
@@ -336,7 +338,7 @@ public class ContactCsvParser {
     private void readPhones(CSVRecord record, Map<String, Integer> headers, ParsedRow row) {
         for (Map.Entry<String, String> entry : PHONE_HEADERS.entrySet()) {
             String value = raw(record, headers, entry.getKey());
-            if (isBlank(value)) continue;
+            if (Text.isBlank(value)) continue;
             for (ParsedRow.ParsedContact phone : splitLabelledPhones(value, entry.getValue())) {
                 addContact(row, "phone", phone.value(), phone.label());
             }
@@ -363,7 +365,7 @@ public class ContactCsvParser {
      */
     static List<ParsedRow.ParsedContact> splitLabelledPhones(String cell, String fallbackLabel) {
         List<ParsedRow.ParsedContact> out = new ArrayList<>();
-        String current = trimToNull(fallbackLabel);
+        String current = Text.trimToNull(fallbackLabel);
         for (String token : cell.split(",")) {
             String piece = token.trim();
             if (piece.isEmpty()) continue;
@@ -385,7 +387,7 @@ public class ContactCsvParser {
         boolean seen = row.contacts.stream()
                 .anyMatch(c -> c.kind().equals(kind) && c.value().equalsIgnoreCase(cleaned));
         if (seen) return;
-        row.contacts.add(new ParsedRow.ParsedContact(kind, cleaned, trimToNull(label)));
+        row.contacts.add(new ParsedRow.ParsedContact(kind, cleaned, Text.trimToNull(label)));
     }
 
     // ---- column access -------------------------------------------------------------
@@ -395,7 +397,7 @@ public class ContactCsvParser {
         for (Map.Entry<String, Integer> entry : headers.entrySet()) {
             if (field.equals(FIELDS.get(squash(entry.getKey())))) {
                 String value = valueAt(record, entry.getValue());
-                if (!isBlank(value)) return value.trim();
+                if (!Text.isBlank(value)) return value.trim();
             }
         }
         return null;
@@ -406,7 +408,7 @@ public class ContactCsvParser {
         for (Map.Entry<String, Integer> entry : headers.entrySet()) {
             if (squash(entry.getKey()).equals(squashedHeader)) {
                 String value = valueAt(record, entry.getValue());
-                if (!isBlank(value)) return value.trim();
+                if (!Text.isBlank(value)) return value.trim();
             }
         }
         return null;
@@ -434,15 +436,7 @@ public class ContactCsvParser {
         return s.replaceFirst("(?i)^https?://", "").replaceFirst("/+$", "");
     }
 
-    private static boolean isBlank(String s) {
-        return s == null || s.isBlank();
-    }
-
     private static String nullToEmpty(String s) {
         return s == null ? "" : s;
-    }
-
-    private static String trimToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 }

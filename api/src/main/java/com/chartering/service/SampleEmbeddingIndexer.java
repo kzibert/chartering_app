@@ -2,29 +2,24 @@ package com.chartering.service;
 
 import com.chartering.config.AnalysisProperties;
 import com.chartering.dto.AnalysisEmbeddingStatusResponse;
-import com.chartering.exception.EmbeddingNotConfiguredException;
+import com.chartering.exception.NotConfiguredException;
 import com.chartering.exception.FeatureDisabledException;
 import com.chartering.model.AnalysisStatus;
 import com.chartering.repository.AnalysisSampleRepository;
 import com.chartering.repository.AnalysisSampleText;
 import com.chartering.service.parser.EmbeddingClient;
 import com.chartering.service.parser.EmbeddingClient.EmbeddingUnavailableException;
-import com.chartering.tenancy.TenantContext;
+import com.chartering.tenancy.DeskRuns;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Keeps one vector per READY corpus sample, so the parser can be shown the labelled examples most
@@ -66,27 +61,11 @@ public class SampleEmbeddingIndexer {
     private final SampleEmbeddingStore store;
     private final AnalysisSampleRepository samples;
 
-    /** Per desk: whether a run is going, and how far. Created on first use by that desk. */
-    private final Map<Long, Progress> progress = new ConcurrentHashMap<>();
-
     /**
-     * One thread for the installation. The embedding server is one CPU process, and two runs
-     * sharing it would only split the same time between them; a second desk's run waits its turn.
+     * Per-desk progress and the single worker thread. The embedding server is one CPU process, so
+     * one thread serves the installation and a second desk's run waits its turn (see {@link DeskRuns}).
      */
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "sample-embedding");
-        t.setDaemon(true);
-        return t;
-    });
-
-    /** Mutable run state for one desk. Written by the worker, read by status polls. */
-    private static final class Progress {
-        final AtomicBoolean running = new AtomicBoolean(false);
-        volatile int done;
-        volatile int total;
-        volatile String lastError;
-        volatile LocalDateTime lastFinishedAt;
-    }
+    private final DeskRuns runs = new DeskRuns("Sample embedding", "sample-embedding");
 
     /** A sample whose vector is missing or stale: its id, the text to embed, and that text's hash. */
     private record Pending(long id, String text, String hash) {
@@ -101,7 +80,7 @@ public class SampleEmbeddingIndexer {
     @Transactional(readOnly = true)
     public AnalysisEmbeddingStatusResponse status() {
         requireEnabled();
-        Progress p = progressFor(TenantContext.require());
+        DeskRuns.Progress p = runs.current();
         long ready = samples.countByStatus(AnalysisStatus.READY);
         if (!client.isEnabled()) {
             // No embedding server here (the hosted instance): nothing can be indexed, so the
@@ -117,11 +96,11 @@ public class SampleEmbeddingIndexer {
                 ready,
                 ready - stale,
                 stale,
-                p.running.get(),
+                p.isRunning(),
                 p.done,
                 p.total,
                 p.lastError,
-                p.lastFinishedAt);
+                p.lastFinishedAt() == null ? null : p.lastFinishedAt().toLocalDateTime());
     }
 
     /**
@@ -132,7 +111,7 @@ public class SampleEmbeddingIndexer {
     public void requireConfigured() {
         requireEnabled();
         if (!client.isEnabled()) {
-            throw new EmbeddingNotConfiguredException("Set EMBEDDING_URL to the embeddings endpoint "
+            throw new NotConfiguredException("Set EMBEDDING_URL to the embeddings endpoint "
                     + "(for example http://host:8092/v1/embeddings) to build the retrieval index. "
                     + "The sibling chartering-ml project serves it with make serve-embed.");
         }
@@ -150,17 +129,7 @@ public class SampleEmbeddingIndexer {
     public boolean start() {
         requireEnabled();
         if (!client.isEnabled()) return false;
-        Progress p = progressFor(TenantContext.require());
-        if (!p.running.compareAndSet(false, true)) return false;
-        try {
-            // carry() brings the desk and the login to the worker: the thread has no request, and
-            // the run's writes must name the desk they are for.
-            worker.submit(TenantContext.carry(() -> execute(p)));
-        } catch (RuntimeException e) {
-            p.running.set(false);
-            throw e;
-        }
-        return true;
+        return runs.start(this::index);
     }
 
     /**
@@ -168,11 +137,7 @@ public class SampleEmbeddingIndexer {
      * once rather than waiting for the first.
      */
     void runNow() {
-        Progress p = progressFor(TenantContext.require());
-        if (!p.running.compareAndSet(false, true)) {
-            throw new IllegalStateException("An index run is already going for this desk.");
-        }
-        execute(p);
+        runs.runNow(this::index);
     }
 
     /**
@@ -201,23 +166,7 @@ public class SampleEmbeddingIndexer {
         }
     }
 
-    /** The whole run, for the calling thread. Never throws: a failure is recorded as lastError. */
-    private void execute(Progress p) {
-        try {
-            p.lastError = null;
-            p.done = 0;
-            p.total = 0;
-            index(p);
-        } catch (RuntimeException e) {
-            log.warn("Sample embedding run failed", e);
-            p.lastError = e.getMessage() != null ? e.getMessage() : e.toString();
-        } finally {
-            p.lastFinishedAt = LocalDateTime.now();
-            p.running.set(false);
-        }
-    }
-
-    private void index(Progress p) {
+    private void index(DeskRuns.Progress p) {
         String model = client.model();
         List<Pending> todo = stale(model);
         p.total = todo.size();
@@ -281,10 +230,6 @@ public class SampleEmbeddingIndexer {
     }
 
     // --------------------------------------------------------------- internals
-
-    private Progress progressFor(Long tenantId) {
-        return progress.computeIfAbsent(tenantId, k -> new Progress());
-    }
 
     private void requireEnabled() {
         if (!props.isEnabled()) {

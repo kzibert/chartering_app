@@ -6,6 +6,7 @@ import com.chartering.dto.IntakePasteDraftResponse;
 import com.chartering.dto.CompanyRequest;
 import com.chartering.model.Company;
 import com.chartering.repository.CompanyRepository;
+import com.chartering.service.Text;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -256,11 +257,11 @@ public class CompanyStyleIntake {
         CompanyRequest company = newer.company() != null ? newer.company() : older.company();
         CompanyRequest before = older.company();
         if (company != null && before != null && company != before) {
-            if (isBlank(company.getName())) company.setName(before.getName());
-            if (isBlank(company.getCityName())) company.setCityName(before.getCityName());
-            if (isBlank(company.getCountry())) company.setCountry(before.getCountry());
-            if (isBlank(company.getWebsite())) company.setWebsite(before.getWebsite());
-            if (isBlank(company.getNotes())) company.setNotes(before.getNotes());
+            if (Text.isBlank(company.getName())) company.setName(before.getName());
+            if (Text.isBlank(company.getCityName())) company.setCityName(before.getCityName());
+            if (Text.isBlank(company.getCountry())) company.setCountry(before.getCountry());
+            if (Text.isBlank(company.getWebsite())) company.setWebsite(before.getWebsite());
+            if (Text.isBlank(company.getNotes())) company.setNotes(before.getNotes());
         }
 
         Map<String, IntakePasteDraftResponse.PersonDraft> people = new LinkedHashMap<>();
@@ -271,8 +272,8 @@ public class CompanyStyleIntake {
             IntakePasteDraftResponse.PersonDraft was = people.get(lower(p.fullName()));
             people.put(lower(p.fullName()), was == null ? p : new IntakePasteDraftResponse.PersonDraft(
                     p.fullName(),
-                    isBlank(p.title()) ? was.title() : p.title(),
-                    isBlank(p.jobTitle()) ? was.jobTitle() : p.jobTitle()));
+                    Text.isBlank(p.title()) ? was.title() : p.title(),
+                    Text.isBlank(p.jobTitle()) ? was.jobTitle() : p.jobTitle()));
         }
 
         Map<String, IntakePasteDraftResponse.ContactDraft> contacts = new LinkedHashMap<>();
@@ -283,12 +284,12 @@ public class CompanyStyleIntake {
             IntakePasteDraftResponse.ContactDraft was = contacts.get(contactKey(c));
             contacts.put(contactKey(c), was == null ? c : new IntakePasteDraftResponse.ContactDraft(
                     c.kind(), c.value(),
-                    isBlank(c.label()) ? was.label() : c.label(),
-                    isBlank(c.personName()) ? was.personName() : c.personName()));
+                    Text.isBlank(c.label()) ? was.label() : c.label(),
+                    Text.isBlank(c.personName()) ? was.personName() : c.personName()));
         }
 
         return new IntakePasteDraftResponse.CompanyDraft(company,
-                isBlank(newer.address()) ? older.address() : newer.address(),
+                Text.isBlank(newer.address()) ? older.address() : newer.address(),
                 List.copyOf(people.values()), List.copyOf(contacts.values()),
                 nullToEmpty(newer.matches()).isEmpty() ? older.matches() : newer.matches());
     }
@@ -297,10 +298,6 @@ public class CompanyStyleIntake {
     private static String contactKey(IntakePasteDraftResponse.ContactDraft c) {
         return c.kind() == null || c.value() == null ? lower(c.kind()) + ":" + lower(c.value())
                 : IntakePasteService.contactKey(c.kind(), c.value());
-    }
-
-    private static boolean isBlank(String s) {
-        return s == null || s.isBlank();
     }
 
     private static <T> List<T> nullToEmpty(List<T> list) {
