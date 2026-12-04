@@ -23,7 +23,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -274,7 +273,7 @@ public class EmailCampaignService {
         requireConfigured();
         requireNotRunning();
 
-        Split byDuplicate = dedupe(requested);
+        CampaignRecipients.Split byDuplicate = CampaignRecipients.dedupe(requested);
         List<CampaignRecipientRequest> deduped = byDuplicate.kept();
         int duplicates = byDuplicate.dropped().size();
 
@@ -283,18 +282,18 @@ public class EmailCampaignService {
         // who has since left the company would otherwise still be mailed. This is what makes
         // the flags bite on lists that already exist — the saved ones and the current draft
         // alike — rather than only on the next collection.
-        Split byWorking = dropByAddress(deduped, contacts.findNotWorkingEmailValues());
+        CampaignRecipients.Split byWorking = CampaignRecipients.dropByAddress(deduped, contacts.findNotWorkingEmailValues());
         int dead = byWorking.dropped().size();
 
-        Split byCirc = dropByAddress(byWorking.kept(), contacts.findNoCircEmailValues());
+        CampaignRecipients.Split byCirc = CampaignRecipients.dropByAddress(byWorking.kept(), contacts.findNoCircEmailValues());
         int notForCirc = byCirc.dropped().size();
 
-        Split byLeft = dropByAddress(byCirc.kept(), contacts.findLeftCompanyEmailValues());
+        CampaignRecipients.Split byLeft = CampaignRecipients.dropByAddress(byCirc.kept(), contacts.findLeftCompanyEmailValues());
         List<CampaignRecipientRequest> recipients = byLeft.kept();
         int leftCompany = byLeft.dropped().size();
 
         if (recipients.isEmpty()) {
-            throw new IllegalArgumentException(emptyAfterFiltering(dead, notForCirc, leftCompany));
+            throw new IllegalArgumentException(CampaignRecipients.emptyAfterFiltering(dead, notForCirc, leftCompany));
         }
         // Resolved once, here: the pacing and cap a run starts with are the ones it keeps,
         // so changing them in Settings mid-send cannot speed up half a campaign.
@@ -399,7 +398,7 @@ public class EmailCampaignService {
         int dropped = droppedDead.size() + droppedOffCirc.size() + droppedLeft.size();
         if (live.isEmpty()) {
             throw new IllegalArgumentException("Nobody is left to resume: "
-                    + whyNobodyLeft(droppedDead.size(), droppedOffCirc.size(), droppedLeft.size()));
+                    + CampaignRecipients.whyNobodyLeft(droppedDead.size(), droppedOffCirc.size(), droppedLeft.size()));
         }
 
         SettingsService.CirculationSettings cfg = settings.circulation();
@@ -556,8 +555,8 @@ public class EmailCampaignService {
             throw new IllegalArgumentException("body is required");
         }
         CampaignRecipientRequest sample = req.getRecipients() == null || req.getRecipients().isEmpty()
-                ? previewRecipient(to)
-                : withEmail(req.getRecipients().get(0), to);
+                ? CampaignRecipients.previewRecipient(to)
+                : CampaignRecipients.withEmail(req.getRecipients().get(0), to);
         SettingsService.CirculationSettings cfg = settings.circulation();
         CircularSender.Bound sender = bind(cfg);
         // Composed and sent the same way as a real one, footer and provider included —
@@ -670,7 +669,7 @@ public class EmailCampaignService {
                     sendWithRetries(r, job.subject(), job.composedHtml(), outcome, job.sender());
                     sent++;
                     consecutiveFailures = 0;
-                    campaignLog.append("SENT   %-40s %s".formatted(r.getEmail(), describe(r)));
+                    campaignLog.append("SENT   %-40s %s".formatted(r.getEmail(), CampaignRecipients.describe(r)));
                     recordSent(record, i, outcome.attempts, cfg.provider());
                 } catch (Exception e) {
                     failed++;
@@ -803,93 +802,6 @@ public class EmailCampaignService {
     }
 
     // ---------------------------------------------------------------- helpers
-
-    /**
-     * Split recipients on a blocklist of addresses. Matched on the address itself rather
-     * than contactId, so a hand-typed or edited row in a list is caught too.
-     *
-     * <p>The dropped ones are handed back rather than discarded: history records who was
-     * skipped and why, which is the question you ask when a circular has to be re-sent.
-     *
-     * <p>Called once per reason rather than against one merged set, because the reasons are
-     * recorded separately — "the address is dead" and "they are off the circular" send the
-     * reader somewhere completely different when they ask why a broker never heard from us.
-     */
-    private static Split dropByAddress(List<CampaignRecipientRequest> input, Set<String> blocked) {
-        if (blocked.isEmpty()) return new Split(input, List.of());
-        List<CampaignRecipientRequest> kept = new ArrayList<>();
-        List<CampaignRecipientRequest> dropped = new ArrayList<>();
-        for (CampaignRecipientRequest r : input) {
-            (blocked.contains(r.getEmail().trim().toLowerCase(Locale.ROOT)) ? dropped : kept).add(r);
-        }
-        return new Split(kept, dropped);
-    }
-
-    /**
-     * Why nothing is left to send to. Worth naming the reason: "no valid recipients" in
-     * front of a list the user can see is full of addresses reads as a bug, whereas
-     * "every one of them is flagged not for circ" tells them exactly which flag to go
-     * and look at.
-     */
-    private static String emptyAfterFiltering(int dead, int notForCirc, int leftCompany) {
-        if (dead == 0 && notForCirc == 0 && leftCompany == 0) {
-            return "No valid recipients left after removing duplicates and blanks.";
-        }
-        return "No valid recipients left: " + whyNobodyLeft(dead, notForCirc, leftCompany);
-    }
-
-    /**
-     * The reason clause on its own, so both "cannot start" and "cannot resume" can use it.
-     *
-     * <p>Every reason that actually applied is named, and none is folded into another. A
-     * user told "every address is flagged as not working" when the truth is that the two
-     * people concerned have left the company would go looking at mailboxes instead of at
-     * the People tab.
-     */
-    private static String whyNobodyLeft(int dead, int notForCirc, int leftCompany) {
-        List<String> reasons = new ArrayList<>();
-        if (dead > 0) {
-            reasons.add("%d flagged as not working".formatted(dead));
-        }
-        if (notForCirc > 0) {
-            reasons.add("%d flagged as not for circ".formatted(notForCirc));
-        }
-        if (leftCompany > 0) {
-            reasons.add("%d belonging to somebody who has left the company".formatted(leftCompany));
-        }
-        return switch (reasons.size()) {
-            case 1 -> "every remaining address is " + soleReason(dead, notForCirc);
-            case 2 -> String.join(" and ", reasons) + ".";
-            default -> String.join(", ", reasons.subList(0, reasons.size() - 1))
-                    + " and " + reasons.get(reasons.size() - 1) + ".";
-        };
-    }
-
-    /** Reads better than "1 flagged as..." when only one reason applied at all. */
-    private static String soleReason(int dead, int notForCirc) {
-        if (dead > 0) return "flagged as not working.";
-        return notForCirc > 0
-                ? "flagged as not for circ."
-                : "on file for somebody who has left the company.";
-    }
-
-    /** Keep the first occurrence of each address, case-insensitively. */
-    private Split dedupe(List<CampaignRecipientRequest> input) {
-        Set<String> seen = new LinkedHashSet<>();
-        List<CampaignRecipientRequest> kept = new ArrayList<>();
-        List<CampaignRecipientRequest> dropped = new ArrayList<>();
-        for (CampaignRecipientRequest r : input) {
-            if (r == null || r.getEmail() == null || r.getEmail().isBlank()) {
-                continue;
-            }
-            (seen.add(r.getEmail().trim().toLowerCase(Locale.ROOT)) ? kept : dropped).add(r);
-        }
-        return new Split(kept, dropped);
-    }
-
-    /** Recipients that survived a filter, and the ones it removed. */
-    private record Split(List<CampaignRecipientRequest> kept, List<CampaignRecipientRequest> dropped) {
-    }
 
     /**
      * One sitting of work handed to the worker thread: what to send, who is left, and what
@@ -1037,21 +949,6 @@ public class EmailCampaignService {
                 ? "Paused after %d of %d message(s). Resume to send to the remaining %d."
                         .formatted(sent, total, Math.max(0, total - sent))
                 : "Cancelled after %d of %d message(s).".formatted(sent, total);
-    }
-
-    private static CampaignRecipientRequest withEmail(CampaignRecipientRequest src, String email) {
-        return new CampaignRecipientRequest(email, src.getContactId(), src.getGreetingName(),
-                src.getPersonName(), src.getTitle(), src.getCompanyName());
-    }
-
-    private static CampaignRecipientRequest previewRecipient(String email) {
-        return new CampaignRecipientRequest(email, null, "Sirs", "Sample Recipient", "Mr", "Sample Company Ltd");
-    }
-
-    private static String describe(CampaignRecipientRequest r) {
-        String who = r.getPersonName() != null && !r.getPersonName().isBlank() ? r.getPersonName() : "-";
-        String co = r.getCompanyName() != null && !r.getCompanyName().isBlank() ? r.getCompanyName() : "-";
-        return "%s / %s".formatted(who, co);
     }
 
     /**

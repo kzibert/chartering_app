@@ -1,6 +1,6 @@
 package com.chartering.dto;
 
-import com.chartering.service.parser.IntakeService;
+import com.chartering.service.parser.IntakeReview;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -28,7 +28,7 @@ public class IntakeResolveRequest {
      * the email used. Only DISCARD writes nothing.
      */
     @NotNull(message = "action is required")
-    private IntakeService.Action action;
+    private IntakeReview.Action action;
 
     /**
      * VESSEL_FIELDS only: which fields to write.

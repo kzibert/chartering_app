@@ -86,7 +86,8 @@ class IntakeSuggestionsTest {
                 exNames,
                 itemSources,
                 new DtoMapper(),
-                new ObjectMapper());
+                new ObjectMapper(),
+                mock(IntakeItems.class));
     }
 
     /** An item whose payload offers one hull, by the id the search recorded. */

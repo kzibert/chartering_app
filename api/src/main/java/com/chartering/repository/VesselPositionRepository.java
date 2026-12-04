@@ -64,7 +64,7 @@ public interface VesselPositionRepository
 
     /**
      * Positions read out of a mailed email whose sender could not be named when they were filed,
-     * and whose message the mailbox now places on file. See {@code IntakeService.attributeUnreported}.
+     * and whose message the mailbox now places on file. See {@code IntakeHousekeeping.attributeUnreported}.
      *
      * <p>Only the rows a message can name: {@code Arrival.of(MailMessage)} takes the sender from
      * the message's company and nothing else, so a null company names nothing and the row is

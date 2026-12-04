@@ -25,7 +25,7 @@ import java.time.ZoneId;
  * <p><b>Who "told us" is the same fact read two ways, and that is the point.</b> A mailed
  * circular has been through the mail sync, which matched the sending address against the
  * contacts table — a better answer than a name in prose, and the reason
- * {@code IntakeService.createCargo} deliberately prefers the envelope to the signature. A board
+ * {@code IntakeRecords.createCargo} deliberately prefers the envelope to the signature. A board
  * post has no envelope at all, so the signature is not the second-best answer there; it is the
  * only one. Both end up here as a {@link Company}, and nothing downstream has to know which.
  *
@@ -84,7 +84,7 @@ public record Arrival(MailMessage message,
      * {@code COMPANY_DETAILS} question raised beside it is for. The position is still filed —
      * where a ship is open is worth having from a firm we cannot name yet — and it gains its
      * reporter once somebody answers that question, including the rows already filed from
-     * this post ({@code IntakeService.attributeUnreported}).
+     * this post ({@code IntakeHousekeeping.attributeUnreported}).
      */
     public static Arrival of(FeedItem post, CompanyStyleIntake.Reading signature,
                              Company company, Person person) {
