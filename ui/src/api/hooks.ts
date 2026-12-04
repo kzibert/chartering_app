@@ -11,6 +11,8 @@ import { lookupsApi } from './lookups';
 import { settingsApi } from './settings';
 import { circulationsApi } from './circulations';
 import { campaignsApi } from './campaigns';
+import { emailFootersApi } from './emailLibrary';
+import { tenantsApi } from './tenants';
 import { forgetRecent, type RecentKind } from '../recent/store';
 import type {
   CargoFilter,
@@ -585,3 +587,23 @@ export const useSendingToday = (options?: { poll?: boolean }) =>
 /** How circulars and replies are sent here, and what is missing. Shared by Circulars and both composers. */
 export const useCampaignConfig = () =>
   useQuery({ queryKey: ['campaign', 'config'], queryFn: campaignsApi.config });
+
+/** The placeholder list a circular or reply can merge in. Shared by Circulars, Reach out and Reply. */
+export const useCampaignPlaceholders = () =>
+  useQuery({
+    queryKey: ['campaign', 'placeholders'],
+    queryFn: campaignsApi.placeholders,
+    staleTime: 1000 * 60 * 30,
+  });
+
+/** Whether a campaign run is going, and its progress. Shared by Circulars and History. */
+export const useCampaignStatus = () =>
+  useQuery({ queryKey: ['campaign', 'status'], queryFn: campaignsApi.status });
+
+/** The saved email footers. Shared by Circulars, the footer manager and the mailbox send route. */
+export const useEmailFooters = (enabled = true) =>
+  useQuery({ queryKey: ['email-footers'], queryFn: emailFootersApi.list, enabled });
+
+/** The desks (tenants). Shared by the Tenants and Users admin pages. */
+export const useTenants = (enabled = true) =>
+  useQuery({ queryKey: ['admin', 'tenants'], queryFn: tenantsApi.list, enabled });

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button, Card, Divider, Form, Input, Modal, Popconfirm, Space, Tag, Typography } from 'antd';
 import { CheckOutlined, EditOutlined, PlusOutlined, StopOutlined } from '@ant-design/icons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenants } from '../../api/hooks';
 import dayjs from 'dayjs';
 import ResponsiveTable from '../../components/ResponsiveTable';
 import { tenantsApi, type TenantResponse } from '../../api/tenants';
@@ -21,7 +22,7 @@ import { IssuedPasswordModal } from './UsersPage';
 export default function TenantsPage() {
   const session = useSession();
   const qc = useQueryClient();
-  const tenants = useQuery({ queryKey: ['admin', 'tenants'], queryFn: tenantsApi.list });
+  const tenants = useTenants();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<TenantResponse | null>(null);
   const [issued, setIssued] = useState<UserPasswordResponse | null>(null);

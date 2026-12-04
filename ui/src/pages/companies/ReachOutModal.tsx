@@ -15,9 +15,7 @@ import {
   Typography,
 } from 'antd';
 import { ArrowLeftOutlined, EyeOutlined, SendOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
-import { campaignsApi } from '../../api/campaigns';
-import { useCompanyContacts } from '../../api/hooks';
+import { useCampaignPlaceholders, useCompanyContacts } from '../../api/hooks';
 import { useMailMessageMutations } from '../../mailbox/store';
 import RichTextEditor from '../../components/RichTextEditor';
 import { FooterPicker, FromLine, SendBlockedAlert, useSendRoute } from '../mailbox/SendRoute';
@@ -65,7 +63,7 @@ export default function ReachOutModal({
   const { data: contacts, isLoading } = useCompanyContacts(companyId);
   const { compose } = useMailMessageMutations();
   const route = useSendRoute();
-  const placeholdersQ = useQuery({ queryKey: ['campaign', 'placeholders'], queryFn: campaignsApi.placeholders });
+  const placeholdersQ = useCampaignPlaceholders();
 
   const emails = useMemo(() => {
     const list = (contacts ?? []).filter((c) => c.contactKind === 'email');

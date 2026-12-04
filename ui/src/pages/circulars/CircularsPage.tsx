@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useCampaignConfig, useSendingToday } from '../../api/hooks';
+import {
+  useCampaignConfig,
+  useCampaignPlaceholders,
+  useCampaignStatus,
+  useEmailFooters,
+  useSendingToday,
+} from '../../api/hooks';
 import {
   Alert,
   App,
@@ -38,7 +44,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { campaignsApi } from '../../api/campaigns';
 import { circulationsApi } from '../../api/circulations';
-import { emailFootersApi, emailTemplatesApi } from '../../api/emailLibrary';
+import { emailTemplatesApi } from '../../api/emailLibrary';
 import { useCirculationList, useCurrentList, useSavedLists } from '../../circulations/store';
 import RichTextEditor from '../../components/RichTextEditor';
 import FooterManagerModal from './FooterManagerModal';
@@ -223,7 +229,7 @@ export default function CircularsPage() {
   }, [subject, body, draftLoaded]);
 
   const templatesQ = useQuery({ queryKey: ['email-templates'], queryFn: emailTemplatesApi.list });
-  const footersQ = useQuery({ queryKey: ['email-footers'], queryFn: emailFootersApi.list });
+  const footersQ = useEmailFooters();
 
   // Pre-select the default footer, but only once — after that the user's choice wins, so
   // deliberately picking "No footer" isn't undone on the next render or refetch.
@@ -237,13 +243,9 @@ export default function CircularsPage() {
   const selectedFooter = footersQ.data?.find((f) => f.id === footerId);
 
   const configQ = useCampaignConfig();
-  const placeholdersQ = useQuery({
-    queryKey: ['campaign', 'placeholders'],
-    queryFn: campaignsApi.placeholders,
-    staleTime: 1000 * 60 * 30,
-  });
+  const placeholdersQ = useCampaignPlaceholders();
 
-  const statusQ = useQuery({ queryKey: ['campaign', 'status'], queryFn: campaignsApi.status });
+  const statusQ = useCampaignStatus();
   const running = statusQ.data?.running ?? false;
 
   // Poll only while something is in flight; idle tabs shouldn't hammer the API.

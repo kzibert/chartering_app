@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useCampaignConfig } from '../../api/hooks';
+import { useCampaignConfig, useEmailFooters } from '../../api/hooks';
 import { Alert, Button, Select, Space, Tooltip, Typography } from 'antd';
 import { SettingOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
-import { emailFootersApi } from '../../api/emailLibrary';
 import FooterManagerModal from '../circulars/FooterManagerModal';
 
 /**
@@ -113,7 +111,7 @@ export function FooterPicker({
   onChange: (id: number | null) => void;
 }) {
   const [managing, setManaging] = useState(false);
-  const footersQ = useQuery({ queryKey: ['email-footers'], queryFn: emailFootersApi.list });
+  const footersQ = useEmailFooters();
 
   useEffect(() => {
     if (value !== undefined || !footersQ.data) return;

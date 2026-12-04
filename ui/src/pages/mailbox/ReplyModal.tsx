@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { App, Button, Checkbox, Descriptions, Input, Space, Typography } from 'antd';
 import { EyeOutlined, SendOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
-import { campaignsApi } from '../../api/campaigns';
+import { useCampaignPlaceholders } from '../../api/hooks';
 import RichTextEditor from '../../components/RichTextEditor';
 import { useMailMessageMutations } from '../../mailbox/store';
 import ComposerWindow from '../../compose/ComposerWindow';
@@ -40,10 +39,7 @@ export default function ReplyModal({ draft, onChange, onMinimize, onDone }: Prop
   const { message: toast } = App.useApp();
   const { reply } = useMailMessageMutations();
   const route = useSendRoute();
-  const placeholdersQ = useQuery({
-    queryKey: ['campaign', 'placeholders'],
-    queryFn: campaignsApi.placeholders,
-  });
+  const placeholdersQ = useCampaignPlaceholders();
 
   const { to, subject, body, footerId, includeOriginal } = draft;
   const [preview, setPreview] = useState<(() => Promise<MailPreviewResponse>) | null>(null);

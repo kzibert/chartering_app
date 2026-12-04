@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Select } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { companiesApi } from '../api/companies';
+import { useCompany } from '../api/hooks';
 
 interface Props {
   value?: number;
@@ -20,11 +21,7 @@ export default function CompanySelect({ value, onChange, placeholder, allowClear
 
   // The selected company is often outside the current search page (a restored filter,
   // or a record being edited). Without this the Select would render the bare id.
-  const { data: selected } = useQuery({
-    queryKey: ['company', value],
-    queryFn: () => companiesApi.get(value!),
-    enabled: value != null,
-  });
+  const { data: selected } = useCompany(value);
 
   const label = (c: { name: string; cityName?: string }) =>
     c.cityName ? `${c.name} — ${c.cityName}` : c.name;

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Select, Tag } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { vesselsApi } from '../api/vessels';
+import { useVessel } from '../api/hooks';
 
 interface Props {
   value?: number;
@@ -38,11 +39,7 @@ export default function VesselSelect({
 
   // The chosen vessel is usually outside the current search page — a record being edited, or
   // a restored filter — and without this the Select would render the bare id.
-  const { data: selected } = useQuery({
-    queryKey: ['vessel', value],
-    queryFn: () => vesselsApi.get(value!),
-    enabled: value != null,
-  });
+  const { data: selected } = useVessel(value);
 
   const row = (v: {
     id: number;
